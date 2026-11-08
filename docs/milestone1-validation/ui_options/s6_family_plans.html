@@ -279,6 +279,9 @@ a.btn { text-decoration: none; cursor: pointer; }
 .plan-table th:nth-child(5) { width: 17%; }
 .plan-table th:nth-child(6) { width: 14%; }
 .plan-table th:nth-child(7), .plan-table th:nth-child(8) { width: 12%; }
+.plan-table tr.own-plan td { background: var(--p100); }
+.plan-table tr.own-plan td:first-child { box-shadow: inset 3px 0 var(--p900); }
+.own-plan-badge { display: inline-flex; margin: 4px 0; padding: 1px 7px; border: 1px solid var(--p300); border-radius: 6px; background: #fff; color: var(--p900); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .plan-group { padding: 0; margin-bottom: 14px; overflow: hidden; }
 .plan-group summary { padding: 16px 18px; font-size: 15px; font-weight: 700; }
 .plan-group summary small { margin-left: 8px; color: var(--b500); font-size: 12px; font-weight: 400; }
@@ -373,6 +376,7 @@ a.btn { text-decoration: none; cursor: pointer; }
   const chip = (text, kind) => `<span class="chip ${kind}">${text}</span>`;
   const roundName = () => round === 'initial' ? '初驗' : '總驗';
   const isMissing = (p) => state !== 'draft' && !included.has(p.id);
+  const isOwnPlan = (p) => p.author === roles[role].name;
   const planPhase = (p) => !included.has(p.id) ? 'preparing' : state === 'published' ? 'completed' : 'pending';
   const fileButton = (p, type) => `<button type="button" class="link-file" data-plan="${p.id}" data-preview="${type}">查看${type}</button>`;
   function syncUrl() {
@@ -389,9 +393,10 @@ a.btn { text-decoration: none; cursor: pointer; }
   }
   function table(rows) {
     if (!rows.length) return '<p class="empty">此階段沒有符合條件的教案。</p>';
+    rows = [...rows].sort((a, b) => Number(isOwnPlan(b)) - Number(isOwnPlan(a)));
     return `<div class="tbl plan-table" tabindex="0" role="region" aria-label="教案完整欄位表格，可橫向捲動"><table><thead><tr>${['教案名稱','撰寫者','家別','類別','教案紙','投影片','待驗收','驗收狀態'].map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(p => {
       const missing = isMissing(p);
-      const own = role === 'writer' && p.author === roles.writer.name;
+      const own = isOwnPlan(p);
       let paper = p.file === 'ready' ? fileButton(p, '教案紙') : chip(p.file === 'failed' ? '上傳失敗' : '處理中…', p.file === 'failed' ? 'alert' : 'active');
       if (state === 'draft' && p.file === 'ready' && own) paper += '<small><a class="link" href="s9_upload.html">管理自己的附件</a></small>';
       if (state === 'draft' && p.file !== 'ready') paper += `<small>${own ? '<a class="link" href="s9_upload.html">管理自己的附件</a>' : '等待撰寫者處理'}</small>`;
@@ -401,7 +406,7 @@ a.btn { text-decoration: none; cursor: pointer; }
       if (role === 'parent' && state === 'draft') intake += `<small><button type="button" class="btn sm" data-toggle="${p.id}" ${p.file !== 'ready' ? 'disabled title="教案紙就緒後才能納入"' : ''}>${included.has(p.id) ? '移至準備中' : '納入本輪'}</button></small>`;
       const status = !included.has(p.id) ? '<span class="muted">—</span>' : state === 'draft' ? chip('尚未送出', 'idle') : state === 'submitted' ? chip(p.id === 1 ? '驗收中' : '待分配', p.id === 1 ? 'active' : 'idle') : chip(p.id === 1 ? '已通過' : '補驗', p.id === 1 ? 'done' : 'alert');
       const slides = round === 'initial' ? '<span class="muted small">總驗開放（選填）</span>' : p.id === 1 && !missing ? fileButton(p, '投影片') : '<span class="muted small">未附（選填）</span>';
-      return `<tr><td><button type="button" class="link" data-plan="${p.id}" data-preview="詳情">${p.title}</button><small>${p.info}</small></td><td>${p.author}${p.designer ? `<small>教案紙：${p.designer}</small>` : ''}</td><td>電光</td><td><span class="cat ${p.cat}">${p.category}</span></td><td>${paper}</td><td>${slides}</td><td>${intake}</td><td>${status}</td></tr>`;
+      return `<tr${own ? ' class="own-plan"' : ''}><td>${own ? '<span class="own-plan-badge">我的教案</span><br>' : ''}<button type="button" class="link" data-plan="${p.id}" data-preview="詳情">${p.title}</button><small>${p.info}</small></td><td>${p.author}${p.designer ? `<small>教案紙：${p.designer}</small>` : ''}</td><td>電光</td><td><span class="cat ${p.cat}">${p.category}</span></td><td>${paper}</td><td>${slides}</td><td>${intake}</td><td>${status}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
   function renderContent() {
@@ -432,7 +437,7 @@ a.btn { text-decoration: none; cursor: pointer; }
     banner.className = `banner ${state === 'draft' ? 'active' : state === 'submitted' ? 'locked' : 'done'}`;
     banner.innerHTML = state === 'draft' ? `<b>${roundName()}送件準備中・${count} 份已納入本輪</b><p>${plans.length - count} 份仍在準備中。家長送出前需確認納入名單及缺交紀錄；缺交教案本輪不進行驗收。</p>` : state === 'submitted' ? `<b>電光家已送出${roundName()}・教案與附件已鎖定</b><p>電光家長於 ${round === 'initial' ? '2027/01/04' : '2027/01/19'} 21:10 送出；2 份進入驗收、2 份登記缺交。附件仍可查看送出時版本。</p>` : `<b>${roundName()}結果已公布・1 份通過、1 份補驗</b><p>教案與附件維持唯讀；補驗教案可由撰寫者至「我的驗收任務」查看回饋與後續處理。</p>`;
     $('round-metrics').innerHTML = ['pending','preparing','completed'].map(key => `<div class="metric"><small>${phases[key]}</small><b>${plans.filter(p => planPhase(p) === key).length}<span> 份</span></b><span>${key === 'preparing' ? '未納入本輪' : key === 'completed' ? '含已通過與補驗' : '本輪已納入的教案'}</span></div>`).join('');
-    $('role-note').textContent = parent ? '階段篩選只改變顯示，不改變送件範圍；送件範圍以「本輪納入」為準。分組與完整表格共用欄位及附件呈現。' : role === 'writer' ? '可檢視全家教案；送出前僅能管理自己的附件。由家長決定納入本輪、登記缺交與送出驗收。' : '可檢視本家所有教案與送出附件；上傳及管理附件由撰寫者操作，送件與缺交由家長處理。';
+    $('role-note').textContent = parent ? '階段篩選只改變顯示，不改變送件範圍；送件範圍以「本輪納入」為準。分組與完整表格共用欄位及附件呈現。' : role === 'writer' ? '自己的教案優先顯示，並以「我的教案」與底色標示。可檢視全家教案；送出前僅能管理自己的附件。由家長決定納入本輪、登記缺交與送出驗收。' : '可檢視本家所有教案與送出附件；上傳及管理附件由撰寫者操作，送件與缺交由家長處理。';
     sidebar();
     renderContent();
     syncUrl();
