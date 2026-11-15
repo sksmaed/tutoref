@@ -8,7 +8,7 @@ import type { Capability, TermContext } from './types';
 /**
  * GET /review/me/context 的唯一入口——全站角色與能力都從這裡來。
  *
- * 快取規則（見 docs/REVIEW_MODULE_PLAN.md §5.1）：驗收資料一律不進 sessionStorage，
+ * 快取規則（見 AGENTS.md「慣例與注意事項」）：驗收資料一律不進 sessionStorage，
  * 但 context 例外，可在「單次 session 記憶體內」共用，因為 Navbar 與每個頁面都要用，
  * 而角色不會在使用中變動。登入 / 登出時必須呼叫 clearTermContextCache()。
  */

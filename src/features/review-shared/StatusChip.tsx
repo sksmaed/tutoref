@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * 驗收模組所有狀態徽章的唯一實作（docs/REVIEW_MODULE_PLAN.md §4.2）。
+ * 驗收模組所有狀態徽章的唯一實作（見 AGENTS.md「慣例與注意事項」）。
  * 各頁面不要自己寫 bg-xxx-100 text-xxx-700，狀態 → 樣式的對應集中在這裡。
  */
 

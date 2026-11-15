@@ -1,8 +1,7 @@
 # AGENTS.md
 
-給 coding agent 的專案指南（人類請看 `README.md`；
-驗收模組的實作規格見 `docs/REVIEW_MODULE_PLAN.md`，動到 /review、/admin 相關頁面前必讀——
-其中路由與導覽章節已被本文件的「版面與導覽」取代）。
+給 coding agent 的專案指南（人類請看 `README.md`）。
+產品規格在 repo 外：`../Docs/`（先讀 `2_v15之後的更新.md`，規則查 `1_規格_v15.md`）；動到 /review、/admin 相關頁面前必讀。
 
 ## 專案概觀
 
@@ -92,9 +91,12 @@ npm run lint         # ESLint
 
 - **邏輯放 features/**：頁面元件保持薄，狀態與流程抽成 feature 內的 hook（參考 `features/review-family/useFamilyReview.ts`、`features/announcement/useAnnouncementComposer.ts`）。大元件拆成子模組（參考 `features/search/results/`）。
 - **sessionStorage 快取**：已上傳教案清單快取的鍵值與同步邏輯集中在 `src/features/manage/cache.ts`（清單頁讀寫，編輯頁與上傳流程存檔後呼叫 `updateMineCacheAfterEdit`），底層讀寫在 `src/lib/session-cache.ts`。不要在頁面內另寫 sessionStorage 存取；驗收資料一律不進 sessionStorage。
-- **API 呼叫**：一律帶 cookie（session 認證）。優先用 `src/services/` 的封裝或 `src/lib/api.ts`。
+- **API 呼叫**：一律帶 cookie（session 認證）。優先用 `src/services/` 的封裝或 `src/lib/api.ts`，不要在元件裡直接 `fetch`。錯誤用 `error.code` 分支（interceptor 已把後端 `errors[0].error_code` 轉好），不解析訊息文字。
+- **驗收資料流**：每個 feature 一個 hook，回傳 `{ data, loading, error, reload, ...mutations }`；**mutation 成功後一律 `reload()`，不手動 patch local state**（一次狀態轉移會連動多張表，前端算不準）。送件與公告發布要帶 `Idempotency-Key`（`crypto.randomUUID()`，存在 ref，重試沿用同一把），請求進行中按鈕 disable。
+- **權限**：前端只用 `capabilities.includes()` 決定顯示，不自己推導角色；真正的擋在後端。
+- **不新增依賴**（包含 React Query）；真的需要時在 PR 單獨說明。
 - **樣式**：Tailwind utility class，字體 `Noto Sans TC`，色票只用 `globals.css` 的 token（`primary-*` / `secondary-*` / `black-*` / `category-*`；狀態色用 `status-*` 語意別名），不要寫死 hex 或用 Tailwind 內建色（`blue-50` 等）。
-- **共用 UI**：狀態徽章一律 `StatusChip`；表格用 `lib/table-styles.ts`、按鈕用 `lib/button-styles.ts` 的 class 常數；彈窗用 `components/ui/Dialog`（疊兩層時 Esc 只關最上層）、側邊抽屜用 `Drawer`；批量動作列用 `BulkActionBar`（`variant="inline"` 放在表格上方）。
+- **共用 UI**：狀態徽章一律 `StatusChip`（`idle` 未送出／待分配、`active` 進行中／待處理、`done` 已完成／通過、`alert` 補驗／未通過／缺附件、`locked` 已鎖定）；表格用 `lib/table-styles.ts`、按鈕用 `lib/button-styles.ts` 的 class 常數；彈窗用 `components/ui/Dialog`（疊兩層時 Esc 只關最上層）、側邊抽屜用 `Drawer`；批量動作列用 `BulkActionBar`（`variant="inline"` 放在表格上方）。
 - **驗證門檻**：`tsc --noEmit` 與 `next build` 都必須通過才能 commit。刪檔後 `tsc` 若報 `.next/types/...` 找不到模組，是舊的建置產物，跑一次 `next build` 就會消失。
 - **Vercel 附註**：非 Vercel 專案成員的 commit 不會產生 preview 部署（check 會紅），與程式碼品質無關。
 
