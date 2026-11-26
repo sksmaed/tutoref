@@ -55,9 +55,8 @@ export default function PopularCategories({ items, loading = false, error, onSel
     <section className="w-full" aria-label="靈感與熱門課程">
       <div className="mt-10">
         <h2 className="text-[17px] leading-[150%] font-bold font-['Noto_Sans_TC'] text-black-900">
-          需要來點靈感嗎？
+          熱門課程類別
         </h2>
-        <p className="mt-1 text-[13px] font-['Noto_Sans_TC'] text-black-500">熱門課程類別</p>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-[19px] mt-4 min-h-[124px]">

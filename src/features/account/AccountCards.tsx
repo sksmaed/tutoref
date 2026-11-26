@@ -23,43 +23,29 @@ export function ProfileCard({
   error: string | null;
 }) {
   return (
-    <Card>
-      <CardHeader title="基本資訊" />
-      {editing ? (
-        <div className="grid grid-cols-1 gap-[14px]">
-          <label className="block">
-            <span className="mb-[6px] block font-['Noto_Sans_TC'] text-[12px] font-bold text-black-700">姓名</span>
-            <input
-              autoFocus
-              value={name}
-              maxLength={255}
-              onChange={(event) => onNameChange(event.target.value)}
-              className="w-full rounded-[10px] border border-black-200 bg-white px-[10px] py-[9px] font-['Noto_Sans_TC'] text-[14px] outline-none focus:border-primary-700"
-            />
-            {error && <span className="mt-1 block text-[12px] text-status-alert">{error}</span>}
-          </label>
-          <label className="block">
-            <span className="mb-[6px] block font-['Noto_Sans_TC'] text-[12px] font-bold text-black-700">信箱</span>
-            <input
-              value={user?.email ?? ''}
-              disabled
-              className="w-full rounded-[10px] border border-black-200 bg-black-100 px-[10px] py-[9px] font-['Noto_Sans_TC'] text-[14px] text-black-500"
-            />
-            <span className="mt-1 block text-[11px] text-black-500">信箱不開放自行修改。</span>
-          </label>
+    <Card className="border-0 px-6 py-7 shadow-[0_3px_12px_rgba(0,0,0,0.08)] md:px-9 md:py-8">
+      <dl className="grid grid-cols-1 gap-6 font-['Noto_Sans_TC'] text-[14px] text-black-900 sm:grid-cols-2">
+        <div>
+          <dt className="mb-3 font-bold"><label htmlFor={editing ? 'profile-name' : undefined}>名稱</label></dt>
+          <dd>
+            {editing ? (
+              <>
+                <input id="profile-name" autoFocus value={name} maxLength={255}
+                  onChange={(event) => onNameChange(event.target.value)} aria-invalid={!!error} aria-describedby={error ? 'profile-name-error' : undefined}
+                  className="w-full rounded-lg border border-black-200 px-3 py-2 outline-none focus:border-primary-900 focus:ring-1 focus:ring-primary-900" />
+                {error && <p id="profile-name-error" role="alert" className="mt-2 text-[12px] text-status-alert">{error}</p>}
+              </>
+            ) : user?.name?.trim() || <span className="text-black-500">尚未填寫</span>}
+          </dd>
         </div>
-      ) : (
-        <KeyValueList
-          items={[
-            { label: '姓名', value: user?.name?.trim() || <span className="text-black-500">尚未填寫</span> },
-            { label: '信箱', value: user?.email ?? '—' },
-          ]}
-        />
-      )}
+        <div className="min-w-0">
+          <dt className="mb-3 font-bold">信箱</dt>
+          <dd className="break-all">{user?.email ?? '—'}</dd>
+        </div>
+      </dl>
     </Card>
   );
 }
-
 /** 本期身份（v13 `identityCard()`）：期別、家別與角色由教案組在成員管理維護。 */
 export function IdentityCard({ context }: { context: TermContext | null }) {
   const roles = Array.from(new Set((context?.roles ?? []).map((role) => ROLE_LABEL[role.role] ?? role.role)));

@@ -1,5 +1,5 @@
 .footer {
-  color:#9C9C9C
+  color: var(--color-black-400);
 }
 
 .inner {
@@ -13,4 +13,6 @@
 .version {
   margin-left: 8px;
   opacity: .9;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

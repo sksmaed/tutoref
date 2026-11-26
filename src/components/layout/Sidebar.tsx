@@ -3,33 +3,26 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAuth } from '@/features/auth/useAuth';
 import { triggerHomeReset } from '@/lib/home-reset';
-import {
-  EXTERNAL_LINKS,
-  isItemActive,
-  resolveHref,
-  visibleGroups,
-} from './nav-config';
+import { isItemActive, resolveHref, visibleGroups } from './nav-config';
 import { useNavContext } from './useNavContext';
-import { displayName } from './user-display';
+import UserMenu from './UserMenu';
 
 interface SidebarProps {
-  /** 手機版是否展開。桌機版永遠顯示。 */
   mobileOpen: boolean;
   onNavigate: () => void;
 }
 
-/** 全站側欄（v13 `.sidebar`）：桌機為浮動卡片，手機為覆蓋層。 */
+/** 桌面側欄以緊湊間距完整顯示導覽；過矮視窗仍可捲動，帳號固定在底部。 */
 export default function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const { user } = useAuth();
   const ctx = useNavContext();
   const groups = visibleGroups(ctx);
 
   return (
     <aside
-      className={`${mobileOpen ? 'flex' : 'hidden'} fixed bottom-2.5 left-2.5 right-2.5 top-16 z-[45] flex-col overflow-hidden rounded-[10px] bg-white px-4 py-[18px] shadow-[0_5px_16px_rgba(0,0,0,0.08)] md:bottom-5 md:left-5 md:right-auto md:top-5 md:z-30 md:flex md:w-[206px]`}
+      id="main-sidebar"
+      className={`${mobileOpen ? 'flex' : 'hidden'} fixed bottom-3 left-3 right-3 top-16 z-[45] flex-col rounded-2xl bg-white px-4 pb-5 pt-6 shadow-[0_4px_16px_rgba(0,0,0,0.08)] md:bottom-5 md:left-5 md:right-auto md:top-5 md:z-30 md:flex md:w-[204px] md:rounded-lg md:pb-4 md:pt-3 md:shadow-[2px_2px_10px_rgba(0,0,0,0.1)]`}
       aria-label="主選單"
     >
       <Link
@@ -38,91 +31,53 @@ export default function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
           triggerHomeReset();
           onNavigate();
         }}
-        className="mb-[10px] inline-flex border-b border-black-100 px-2 pb-[18px]"
+        className="mx-0 mb-5 flex shrink-0 items-center border-b border-black-100 px-2 pb-6 outline-none focus-visible:ring-2 focus-visible:ring-primary-900 md:mb-[clamp(12px,calc(6dvh-30px),20px)] md:pb-3"
       >
-        <Image src="/logo.png" alt="Tutoref 教案檢索系統" width={100} height={40} priority />
+        <Image src="/logo.png" alt="Tutoref 教案檢索系統" width={112} height={45} className="md:h-10 md:w-auto" priority />
       </Link>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto pr-[2px]">
+      <nav aria-label="功能導覽" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
         {groups.map((group) => (
-          <div key={group.key}>
+          <section key={group.key} aria-label={group.label ?? '平台功能'} className="mb-3 last:mb-0 md:mb-1">
             {group.label && (
-              <p className="px-2 pb-[5px] pt-[13px] font-['Noto_Sans_TC'] text-[12px] text-black-400">
+              <h2 className="px-3 pb-3 pt-3 font-['Noto_Sans_TC'] text-[13px] font-medium text-black-500 md:mb-[clamp(0px,calc(4dvh-29px),4px)] md:px-2 md:py-[clamp(3px,calc(4.6dvh-29px),9px)] md:text-[12px] md:leading-[18px]">
                 {group.label}
-              </p>
+              </h2>
             )}
-            {group.items.map((item) => {
-              const href = resolveHref(item, ctx);
-              const active = isItemActive(item, ctx, pathname);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.key}
-                  href={href}
-                  onClick={() => {
-                    if (href === '/') triggerHomeReset();
-                    onNavigate();
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className={`my-[2px] flex items-center gap-2 rounded-[7px] px-[9px] py-[9px] font-['Noto_Sans_TC'] text-[15px] font-medium text-black-900 ${
-                    active ? 'bg-primary-100' : 'hover:bg-primary-100/60'
-                  }`}
-                >
-                  <Icon
-                    size={16}
-                    strokeWidth={2}
-                    className={active ? 'text-primary-900' : 'text-black-500'}
-                    aria-hidden
-                  />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
+            <ul className="space-y-1">
+              {group.items.map((item) => {
+                const href = resolveHref(item, ctx);
+                const active = isItemActive(item, ctx, pathname);
+                const Icon = item.icon;
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={href}
+                      onClick={() => {
+                        if (href === '/') triggerHomeReset();
+                        onNavigate();
+                      }}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 font-['Noto_Sans_TC'] text-[15px] font-medium leading-6 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-900 md:min-h-[clamp(32px,5dvh,36px)] md:gap-2 md:px-2 md:py-[5px] md:text-[14px] md:leading-[21px] ${
+                        active ? 'bg-primary-100 text-primary-900' : 'text-black-900 hover:bg-black-100'
+                      }`}
+                    >
+                      <Icon size={20} strokeWidth={1.8} className="shrink-0 md:h-4 md:w-4" aria-hidden>
+                        {item.key === 'announcement' && <circle cx={18} cy={4} r={2.5} stroke="none" className="hidden fill-primary-900 md:block" />}
+                      </Icon>
+                      <span>{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ))}
       </nav>
 
-      <div className="mt-3 flex gap-3 px-2 pb-2">
-        {EXTERNAL_LINKS.map((link) => (
-          <a
-            key={link.key}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-['Noto_Sans_TC'] text-[12px] text-black-400 hover:text-primary-900"
-          >
-            {link.label}
-          </a>
-        ))}
+      <div className="mt-5 shrink-0 md:mt-3">
+        <UserMenu onNavigate={onNavigate} />
       </div>
-
-      {!ctx.loading && (
-        <div className="flex items-center gap-[10px] border-t border-black-100 px-2 pt-[15px]">
-          {ctx.authenticated && user ? (
-            <>
-              <div className="flex h-[29px] w-[29px] shrink-0 items-center justify-center rounded-full bg-black-200 font-['Noto_Sans_TC'] text-[13px] font-bold text-black-700">
-                {displayName(user).slice(0, 1)}
-              </div>
-              <div className="min-w-0">
-                <p className="truncate font-['Noto_Sans_TC'] text-[12px] font-bold text-black-900">
-                  {displayName(user)}
-                </p>
-                <p className="truncate font-['Noto_Sans_TC'] text-[10px] text-black-400">
-                  {user.email}
-                </p>
-              </div>
-            </>
-          ) : (
-            <Link
-              href="/login"
-              onClick={onNavigate}
-              className="w-full rounded-lg border border-primary-900 py-2 text-center font-['Noto_Sans_TC'] text-[14px] text-primary-900 hover:bg-primary-100"
-            >
-              登入 / 註冊
-            </Link>
-          )}
-        </div>
-      )}
     </aside>
   );
 }

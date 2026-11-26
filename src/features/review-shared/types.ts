@@ -8,7 +8,9 @@ export type Capability =
   | 'announcement.publish'
   | 'audit.view'
   | 'family.submit'
+  | 'organization.manage'
   | 'plan.author'
+  | 'review.access'
   | 'review.manage'
   | 'review.submit'
   | 'rubric.manage';

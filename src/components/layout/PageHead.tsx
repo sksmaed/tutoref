@@ -2,6 +2,7 @@ import React from 'react';
 
 interface PageHeadProps {
   title: string;
+  icon?: React.ReactNode;
   subtitle?: React.ReactNode;
   /** 右側動作按鈕區。 */
   actions?: React.ReactNode;
@@ -10,15 +11,16 @@ interface PageHeadProps {
 
 /**
  * 頁面標題區：標題 + 副標 + 右側動作（v13 `.page-head`）。
- * 右側留白避開固定在右上角的使用者選單。
+ * 帳號選單位於側欄底部，標題右側供頁面操作使用。
  */
-export function PageHead({ title, subtitle, actions, className = '' }: PageHeadProps) {
+export function PageHead({ title, icon, subtitle, actions, className = '' }: PageHeadProps) {
   return (
     <div
-      className={`mb-6 flex flex-col gap-3 md:min-h-[42px] md:flex-row md:items-center md:justify-between md:pr-16 ${className}`}
+      className={`mb-6 flex flex-col gap-3 md:min-h-[42px] md:flex-row md:items-center md:justify-between ${className}`}
     >
       <div className="min-w-0">
-        <h1 className="font-['Noto_Sans_TC'] text-[21px] font-bold leading-[150%] text-black-900">
+        <h1 className="flex items-center gap-2 font-['Noto_Sans_TC'] text-[21px] font-bold leading-[150%] text-black-900">
+          {icon}
           {title}
         </h1>
         {subtitle && (

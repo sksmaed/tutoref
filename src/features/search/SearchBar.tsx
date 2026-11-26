@@ -1,64 +1,42 @@
 'use client';
 
+import { useRef } from 'react';
+import { Search, X } from 'lucide-react';
+
 type Props = {
   query: string;
-  onQueryChange: (v: string) => void;
+  onQueryChange: (value: string) => void;
   canSearch: boolean;
   onSearch: () => void;
+  onClear?: () => void;
   onFilterClick?: () => void;
   hasFilters?: boolean;
 };
 
-export default function SearchBar({ query, onQueryChange, canSearch, onSearch, onFilterClick, hasFilters = false }: Props) {
+export default function SearchBar({ query, onQueryChange, canSearch, onSearch, onClear, onFilterClick }: Props) {
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div className="w-full" aria-label="搜尋列">
-      <div
-        className="w-full h-[52px] flex items-center
-          rounded-xl border border-black-200 bg-white px-4 pr-4 lg:pr-5
-          shadow-[0_4px_16px_rgba(0,0,0,0.05)] focus-within:border-primary-700"
-        role="search"
-        aria-label="教案檢索"
-      >
-        <img src="/icons/search.svg" alt="" aria-hidden width={20} height={20} className="w-5 h-5 mr-3 shrink-0 opacity-60" />
-        <input
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+      <div className="flex h-[52px] w-full items-center rounded-xl bg-white px-4 shadow-[0_4px_16px_rgba(0,0,0,0.08)] focus-within:ring-1 focus-within:ring-primary-300" role="search" aria-label="教案檢索">
+        <button type="button" onClick={onSearch} disabled={!canSearch} aria-label="搜尋"
+          className="mr-3 inline-flex h-8 w-6 shrink-0 items-center justify-center text-primary-900 outline-none enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-900 disabled:text-black-200">
+          <Search size={22} strokeWidth={1.8} aria-hidden />
+        </button>
+        <input ref={input} value={query} onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter' && canSearch) {
-              event.preventDefault();
-              onSearch();
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && canSearch) {
+              event.preventDefault(); onSearch();
             }
           }}
-          type="text"
-          placeholder="輸入教案關鍵字 / 撰寫者姓名"
-          className="flex-1 min-w-0 mr-3 text-[15px] leading-[150%] font-['Noto_Sans_TC'] text-black-900 placeholder:text-black-400 focus:outline-none"
-        />
-        {/* 桌面版：搜尋按鈕 */}
-        <button
-          type="button"
-          onClick={() => canSearch && onSearch()}
-          disabled={!canSearch}
-          className="hidden lg:inline-flex h-[34px] items-center justify-center shrink-0 rounded-lg bg-primary-900 px-4
-            text-[14px] font-bold font-['Noto_Sans_TC'] text-white
-            enabled:cursor-pointer enabled:hover:opacity-90 disabled:opacity-40"
-          aria-label="搜尋"
-        >
-          搜尋
+          type="text" aria-label="教案關鍵字或撰寫者姓名" placeholder="輸入教案關鍵字 / 撰寫者姓名"
+          className="mr-3 min-w-0 flex-1 font-['Noto_Sans_TC'] text-[15px] leading-[150%] text-black-900 outline-none placeholder:text-black-500" />
+        <button type="button" aria-label="清除搜尋關鍵字" disabled={!query}
+          onClick={() => { if (onClear) onClear(); else onQueryChange(''); input.current?.focus(); }}
+          className="hidden h-8 w-6 shrink-0 items-center justify-center text-primary-900 outline-none enabled:cursor-pointer focus-visible:ring-2 focus-visible:ring-primary-900 disabled:text-black-200 lg:inline-flex">
+          <X size={20} strokeWidth={1.8} aria-hidden />
         </button>
-        {/* 手機版：漏斗篩選按鈕 */}
-        <button
-          type="button"
-          onClick={onFilterClick}
-          className="lg:hidden w-6 h-6 inline-flex items-center justify-center shrink-0 cursor-pointer"
-          aria-label="篩選條件"
-        >
-          <img
-            src="/icons/filter.svg"
-            alt="篩選"
-            width={20}
-            height={20}
-            style={{ filter: 'brightness(0) saturate(100%) invert(55%) sepia(87%) saturate(624%) hue-rotate(346deg) brightness(96%) contrast(95%)' }}
-          />
+        <button type="button" onClick={onFilterClick} className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center lg:hidden" aria-label="篩選條件">
+          <img src="/icons/filter.svg" alt="" width={20} height={20} />
         </button>
       </div>
     </div>

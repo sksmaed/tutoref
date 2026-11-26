@@ -136,21 +136,25 @@ export default function SearchFilters({
     setGrade(new Set()); setDur(new Set());
   };
 
+  const triggerStyle = (value: Set<string>) =>
+    `text-[14px] ${[...value].some((item) => item !== SELECT_ALL_VALUE) ? 'text-black-900' : 'text-black-500'}`;
+
   return (
     <div
-      className="hidden lg:grid mt-[14px] grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto] gap-[9px]"
+      className="hidden lg:grid mt-3 grid-cols-[repeat(5,minmax(0,1fr))_auto] gap-2"
       aria-label="搜尋篩選列"
     >
-      <DropdownMulti label="類別" options={CATEGORIES} value={cat} onChange={setCat} triggerWidth="100%" />
-      <DropdownMulti label="家別" options={FAMILIES} value={fam} onChange={setFam} triggerWidth="100%" />
-      <DropdownMulti label="期數" options={ISSUES} value={issue} onChange={setIssue} triggerWidth="100%" />
-      <DropdownMulti label="年級" options={GRADES} value={grade} onChange={setGrade} triggerWidth="100%" />
+      <DropdownMulti label="類別" options={CATEGORIES} value={cat} onChange={setCat} triggerWidth="100%" triggerClassName={triggerStyle(cat)} />
+      <DropdownMulti label="家別" options={FAMILIES} value={fam} onChange={setFam} triggerWidth="100%" triggerClassName={triggerStyle(fam)} />
+      <DropdownMulti label="期數" options={ISSUES} value={issue} onChange={setIssue} triggerWidth="100%" triggerClassName={triggerStyle(issue)} />
+      <DropdownMulti label="年級" options={GRADES} value={grade} onChange={setGrade} triggerWidth="100%" triggerClassName={triggerStyle(grade)} />
       <DropdownMulti
         label="時長"
         options={DURATIONS}
         value={duration}
         onChange={setDur}
         triggerWidth="100%"
+        triggerClassName={triggerStyle(duration)}
         panelWidth={204}
         panelHeight={176}
       />
@@ -160,8 +164,8 @@ export default function SearchFilters({
         disabled={!hasAny}
         aria-disabled={!hasAny}
         className={`
-          h-[40px] rounded-lg border border-black-200 bg-white px-4 text-[14px] font-bold font-['Noto_Sans_TC'] whitespace-nowrap
-          ${hasAny ? 'text-primary-900 cursor-pointer hover:bg-primary-100' : 'text-black-400 cursor-not-allowed'}
+          h-[40px] rounded-lg px-4 text-[14px] font-medium font-['Noto_Sans_TC'] whitespace-nowrap text-black-900
+          ${hasAny ? 'cursor-pointer hover:text-primary-900' : 'cursor-not-allowed'}
         `}
       >
         清除所有
