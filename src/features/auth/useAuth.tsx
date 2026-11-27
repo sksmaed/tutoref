@@ -65,6 +65,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 使用 setTimeout 來確保在下一個事件循環中處理，避免競爭條件
     const timeoutId = setTimeout(() => {
       try {
+        const invitationReturn = sessionStorage.getItem('memberInvitationReturn');
+        sessionStorage.removeItem('memberInvitationReturn');
+        if (invitationReturn && /^\/claim-invitation\?token=[A-Za-z0-9_-]{20,200}$/.test(invitationReturn) && window.location.pathname !== '/claim-invitation') {
+          window.location.replace(invitationReturn);
+          return;
+        }
         const raw = sessionStorage.getItem("oauthPostLoginFlash");
         if (raw) {
           try {

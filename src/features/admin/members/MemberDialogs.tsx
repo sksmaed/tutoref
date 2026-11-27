@@ -61,7 +61,7 @@ export function MemberEditDialog({ open, member, families, working, onClose, onS
       busy={working}
       size="md"
       title={member ? '編輯成員' : '新增成員'}
-      subtitle={member ? member.email : '以 email 為準；沒有帳號的人會建立尚未設定密碼的帳號，之後由本人設定密碼。'}
+      subtitle={member ? member.email : '新增後寄送授權信；本人登入並確認綁定的系統帳號後，才會啟用本期角色。'}
       footer={
         <>
           <button type="button" className={BTN} onClick={onClose} disabled={working}>

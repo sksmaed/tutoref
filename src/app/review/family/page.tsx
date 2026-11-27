@@ -19,7 +19,10 @@ export default function FamilyReviewPage() {
   const router = useRouter();
   const round = useRound();
   const { context, loading: contextLoading } = useTermContext();
-  const { data, loading, error, submitting, submit } = useFamilyReview(round);
+  const [chosenFamily, setChosenFamily] = useState('');
+  const parentFamilies = [...new Map((context?.roles ?? []).filter((role) => role.role === 'parent' && role.family_id).map((role) => [role.family_id!, { id: role.family_id!, name: role.family_name || '家別' }])).values()];
+  const activeFamily = parentFamilies.some((family) => family.id === chosenFamily) ? chosenFamily : parentFamilies[0]?.id;
+  const { data, loading, error, submitting, submit } = useFamilyReview(round, activeFamily);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [missing, setMissing] = useState<MissingItem[]>([]);
@@ -91,6 +94,7 @@ export default function FamilyReviewPage() {
           </button>
         }
       />
+      {parentFamilies.length > 1 && <label className="mb-4 flex items-center gap-3 text-[14px] font-medium">管理家別<select aria-label="管理家別" value={activeFamily} disabled={submitting} onChange={(event) => { setChosenFamily(event.target.value); setMissing([]); setSelected(new Set()); setConfirmOpen(false); }} className="rounded-lg border border-black-200 bg-white px-3 py-2">{parentFamilies.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}</select></label>}
       <RoundTabs />
 
       {due.label && (

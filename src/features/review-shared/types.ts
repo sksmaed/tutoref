@@ -70,6 +70,7 @@ export interface StageStatesOut {
 export interface TermContext {
   current_term?: TermOut | null;
   membership?: MembershipOut | null;
+  memberships?: MembershipOut[];
   roles: RoleOut[];
   capabilities: Capability[];
   policy?: PolicyOut | null;

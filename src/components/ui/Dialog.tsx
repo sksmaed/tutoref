@@ -25,6 +25,8 @@ interface DialogProps {
   footer?: React.ReactNode;
   /** 進行中時不允許關閉（例如送出中）。 */
   busy?: boolean;
+  /** 內容區佈局；例如預覽表格需自行管理內部捲動。 */
+  bodyClassName?: string;
   children: React.ReactNode;
 }
 
@@ -39,6 +41,7 @@ export function Dialog({
   variant = 'default',
   footer,
   busy = false,
+  bodyClassName = '',
   children,
 }: DialogProps) {
   // 疊兩層 Dialog 時（例如上傳視窗開在教案視窗上），Esc 只關最上層
@@ -119,7 +122,7 @@ export function Dialog({
             ×
           </button>
         </div>
-        <div className={`min-h-0 flex-1 overflow-y-auto ${variant === 'compact' ? 'px-6 pb-0 pt-6' : 'p-5'}`}>{children}</div>
+        <div className={`min-h-0 flex-1 ${bodyClassName || 'overflow-y-auto'} ${variant === 'compact' ? 'px-6 pb-0 pt-6' : 'p-5'}`}>{children}</div>
         {footer && (
           <div className={variant === 'compact' ? 'px-6 pb-8 pt-8' : 'flex flex-wrap items-center justify-end gap-2 border-t border-black-200 px-5 py-[14px]'}>
             {footer}
