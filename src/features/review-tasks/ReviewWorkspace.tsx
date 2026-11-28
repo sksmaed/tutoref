@@ -34,7 +34,8 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({ workspace, chi
 
   return (
     <div className="mt-4 flex flex-col gap-6 lg:flex-row">
-      <div className="lg:sticky lg:top-5 lg:h-[calc(100vh-2.5rem)] lg:w-[52%]">
+      <div className="lg:sticky lg:top-5 lg:flex lg:h-[calc(100vh-2.5rem)] lg:w-[52%] lg:flex-col">
+        {workspace.job.job_type === 'final_review' && <div className="mb-3 rounded-lg border border-black-200 bg-white p-3 text-[13px] leading-6"><p className="font-semibold">總驗送出附件</p>{snapshot.worksheets?.length ? snapshot.worksheets.map(file => <a key={file.id} href={file.url} target="_blank" rel="noopener noreferrer" className="block text-primary-900 underline">{file.name}</a>) : <p className="text-black-500">學習單未附（選填）</p>}{snapshot.initial_sheet_url && <a className="block text-primary-900 underline" target="_blank" rel="noopener noreferrer" href={snapshot.initial_sheet_url}>查看初驗教案紙</a>}{snapshot.revision_note && <p className="mt-2 whitespace-pre-wrap text-black-700">作者修改說明：{snapshot.revision_note}</p>}</div>}
         <div className="flex items-center gap-2">
           <SegmentedTabs
             variant="soft"
@@ -66,7 +67,7 @@ export const ReviewWorkspace: React.FC<ReviewWorkspaceProps> = ({ workspace, chi
           )}
         </div>
 
-        <div className="mt-2 h-[60vh] overflow-hidden rounded-[14px] border border-black-200 bg-black-100 lg:h-[calc(100%-3rem)]">
+        <div className="mt-2 h-[60vh] overflow-hidden rounded-[14px] border border-black-200 bg-black-100 lg:min-h-0 lg:flex-1">
           {present ? (
             <iframe
               src={driveEmbedUrl(url)}

@@ -10,6 +10,7 @@ export type Capability =
   | 'family.submit'
   | 'organization.manage'
   | 'plan.author'
+  | 'plan.current_author'
   | 'review.access'
   | 'review.manage'
   | 'review.submit'
@@ -27,6 +28,8 @@ export interface TermOut {
 export interface MembershipOut {
   family_id: string;
   family_name: string;
+  can_submit?: boolean;
+  can_upload?: boolean;
 }
 
 export interface RoleOut {
@@ -53,6 +56,8 @@ export interface PolicyOut {
   final_reuses_initial_reviewers: boolean;
   reviewer_can_edit_after_submit: boolean;
   show_live_score_to_reviewer: boolean;
+  upload_locked?: boolean;
+  upload_lock_changed_at?: string | null;
 }
 
 export interface StageStateOut {

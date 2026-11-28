@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/useAuth';
 import { useTermContext } from '@/features/review-shared/useTermContext';
+import { WorkflowReminder } from '@/features/announcement/WorkflowReminder';
 
 /**
  * 驗收區共用殼層：登入 guard。各區塊的切換在全站側欄，頁面標題由各頁的 TermPageHead 負責。
@@ -28,5 +29,5 @@ export default function ReviewLayout({ children }: { children: React.ReactNode }
 
   if (!authenticated) return null;
 
-  return <section className="w-full pb-16">{children}</section>;
+  return <section className="w-full pb-16"><WorkflowReminder />{children}</section>;
 }
