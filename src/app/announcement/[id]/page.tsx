@@ -6,6 +6,8 @@ import ReactMarkdown from 'react-markdown';
 import { StatusChip } from '@/features/review-shared/StatusChip';
 import { formatDateTime } from '@/features/review-shared/format';
 import { ANNOUNCEMENT_TYPE_LABEL, fetchAnnouncement, type AnnouncementRow } from '@/services/review';
+import { markAnnouncementRead } from '@/services/workflow';
+import { AnnouncementActions } from '@/features/announcement/WorkflowReminder';
 
 export default function AnnouncementDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -19,6 +21,7 @@ export default function AnnouncementDetailPage({ params }: { params: Promise<{ i
       try {
         const data = await fetchAnnouncement(id);
         if (mounted) setAnnouncement(data);
+        await markAnnouncementRead(id);
       } catch (err) {
         if (mounted) setError(err instanceof Error ? err.message : '找不到這則公告');
       } finally {
@@ -59,6 +62,7 @@ export default function AnnouncementDetailPage({ params }: { params: Promise<{ i
           <div className="prose mt-4 max-w-none font-['Noto_Sans_TC'] text-[15px] text-black-900">
             <ReactMarkdown>{announcement.body || '（沒有內文）'}</ReactMarkdown>
           </div>
+          <AnnouncementActions announcement={announcement} />
         </article>
       )}
     </section>

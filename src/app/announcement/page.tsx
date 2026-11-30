@@ -9,7 +9,8 @@ import { useAuth } from '@/features/auth/useAuth';
 import { useTermContext } from '@/features/review-shared/useTermContext';
 import type { Round } from '@/features/review-shared/types';
 import { ScheduleBlock } from '@/features/announcement/ScheduleBlock';
-import { AnnouncementComposer } from '@/features/announcement/AnnouncementComposer';
+import { WorkflowAnnouncementDialog } from '@/features/announcement/WorkflowAnnouncementDialog';
+import { markAnnouncementRead } from '@/services/workflow';
 import { formatDateTime } from '@/features/review-shared/format';
 import { StatusChip } from '@/features/review-shared/StatusChip';
 import { BTN_PRIMARY } from '@/lib/button-styles';
@@ -130,6 +131,10 @@ export default function AnnouncementPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
+          <div className="mb-4 flex items-center justify-between text-[15px]">
+            <span>未讀 {rows.filter(row => !row.is_read).length} 則</span>
+            <button className="text-primary-900" onClick={async () => { try { await markAnnouncementRead(); await reload(); } catch { setNotice({ type: 'error', title: '無法更新已讀狀態' }); } }}>全部設為已讀</button>
+          </div>
           <div className="mb-3 flex flex-wrap gap-2">
             {FILTERS.map((item) => (
               <button
@@ -164,7 +169,7 @@ export default function AnnouncementPage() {
                     className="block rounded-[13px] border border-black-200 bg-white p-4 transition-colors hover:border-primary-300"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="font-['Noto_Sans_TC'] text-[15px] font-bold text-black-900">{row.title}</p>
+                      <p className="font-['Noto_Sans_TC'] text-[15px] font-bold text-black-900">{!row.is_read && <span className="mr-2 text-primary-900">●</span>}{row.title}</p>
                       <StatusChip
                         status={ANNOUNCEMENT_TYPE_LABEL[row.announcement_type] ?? row.announcement_type}
                         tone={row.announcement_type === 'general' ? 'idle' : 'active'}
@@ -191,17 +196,15 @@ export default function AnnouncementPage() {
       </div>
 
       {canPublish && (
-        <AnnouncementComposer
+        <WorkflowAnnouncementDialog
           open={composeOpen}
           initialRound={defaultRound}
           onClose={() => setCompose(false)}
-          onPublished={(message) => {
+          onPublished={async () => {
             setCompose(false);
-            setNotice({ type: 'success', title: '公告已發布', message });
-            void reload();
+            setNotice({ type: 'success', title: '公告已發布' });
+            await reload();
           }}
-          onError={(message) => setNotice({ type: 'error', title: '操作失敗', message })}
-          onDraftSaved={(message) => setNotice({ type: 'success', title: message })}
         />
       )}
 

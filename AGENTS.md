@@ -24,7 +24,7 @@ src/
 │   ├── plans/likes/        # 已收藏教案
 │   ├── plans/[id]/edit/    # 教案編輯
 │   ├── upload/             # 上傳流程
-│   ├── account/            # 設定（修改姓名、檢視本期身份）
+│   ├── account/            # 設定（基本資訊、教案組長專用期別管理）
 │   ├── review/             # 教案驗收：family/（家內教案）、tasks/（我的驗收任務＋工作區 [jobId]）
 │   └── admin/              # review/（本期驗收管理）、members/、plans/、rubric/
 ├── features/       # 依領域劃分的功能模組（元件 + hooks + helpers 就近放）
@@ -54,17 +54,18 @@ src/
 
 ## 版面與導覽
 
-- **全站殼層**：`components/layout/AppShell.tsx`（左側浮動側欄 + 右上使用者選單 + Footer）。
+- **全站殼層**：`components/layout/AppShell.tsx`（左側浮動側欄，底部帳號向右展開選單 + Footer）。
   登入、忘記密碼、重設密碼頁不套側欄（`ClientLayoutWrapper.tsx` 的 `BARE_PREFIXES`）。
 - **側欄項目一律寫在 `components/layout/nav-config.ts`**：分組、連結、作用中判斷、顯示條件都在這裡；
   顯示條件只看 `useTermContext().capabilities`（後端算好，前端只做 `includes()`），只是藏入口，真正的擋在後端。
+  「教案驗收」分組需 `review.access`（本期有效家長 / 撰寫者 / 驗收者 / 教案組長）；「團本管理」分組需 `organization.manage`（本期有效教案組長）。分組內各項仍需原本的操作能力。
 - **現行路由**（舊網址由 `next.config.ts` 的 `redirects()` 轉址）：
 
   | 側欄 | 路由 | 顯示條件 |
   | --- | --- | --- |
   | 教案檢索 / 學習資源 | `/`、`/package` | 所有人 |
   | 訊息公告 | `/announcement` | 已登入；`announcement.publish` 才有「新增公告」 |
-  | 已上傳教案 / 已收藏教案 | `/plans/mine`、`/plans/likes` | 已登入（`/manage` 轉址到 `/plans/mine`） |
+  | 已歸檔教案 / 已收藏教案 | `/plans/mine`、`/plans/likes` | 已登入（`/manage` 轉址到 `/plans/mine`） |
   | 家內教案 | `/review/family` | `family.submit` |
   | 我的驗收任務 | `/review/tasks` | `plan.author` 或 `review.submit`（`/review/my-plans` 轉址到這裡） |
   | 本期驗收管理 | `/admin/review?tab=schedule\|rubric\|initial\|final&view=submissions\|assignments\|results` | `review.manage` |
@@ -72,8 +73,14 @@ src/
   | 設定（使用者選單） | `/account` | 已登入 |
 
 - **頁面標題**：一般頁用 `components/layout/PageHead`；驗收區用 `features/review-shared/TermPageHead`（自動帶期別）。
-  PageHead 右側留白是為了避開右上角的使用者選單，不要自己另寫標題列。
+  帳號選單已移到側欄底部，PageHead 右側供頁面操作使用，不要自己另寫標題列。
 - **狀態放網址**：分頁、輪次（`?round=`）、檢視（`?view=`）都放 query，方便互相貼連結。
+
+- **設定頁 `/account`**：所有登入帳號都有基本資訊（名稱可編輯、信箱唯讀）；期別管理需 `organization.manage`，包含實際教案／團員統計、開期與成功提示。開期只填兩位數年份、冬／夏及「新的一期我來啦！」。成功後停留設定頁；成員設定與授權由成員管理接續操作。此輪以桌面版為開發及驗收範圍。
+
+- **教案檢索桌面版**：搜尋結果依序為家別、期數、類別、教案名稱、撰寫者、查看、收藏；預設期數由新到舊，保留其他排序。名稱下的灰色標籤僅顯示 API 已回傳的 `hashtags`；現有 dev 以文字 LLM 生成，VLM 讀圖、重跑與補標留待使用者確認。搜尋失敗須顯示重試，不得當成查無結果。
+
+- **成員管理 `/admin/members`**：僅 `organization.manage`。使用 `services/members.ts` 的 roster API；一人可有跨家的多組角色。個別新增與五家 Excel 匯入都先建立「未認領」名單，確認後排授權信；寄出或既有系統帳號都不代表啟用。`/claim-invitation` 需有效郵件連結、登入及再次輸入目前帳號信箱，成功後 reload context。預覽只讀五個指定分頁；家長→家長、舊生／新生→撰寫者、老骨頭→驗收者，其他職務待指定。預覽不能寄信或授權。
 
 ## 常用指令
 

@@ -11,9 +11,7 @@ import {
 import { normalizeCategory } from '@/lib/categories';
 import { OLDER_ISSUE_VALUE, compareIssues, getOlderAcademicYearValues } from '@/lib/issues';
 import type { Filters, Row, SearchPlan, IssueSortValue } from './types';
-
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
-const API_PREFIX = BACKEND_URL ? `${BACKEND_URL}/teaching-plan` : '';
+import { api } from '@/lib/api';
 
 function buildSearchParams(query: string, filters: Filters): URLSearchParams {
   const params = new URLSearchParams();
@@ -97,19 +95,19 @@ export function useSearchResults({
   initialSort,
   initialOnlyGood,
 }: UseSearchResultsParams) {
-  const [sort, setSort] = useState<IssueSortValue>(() =>
-    query.trim().length > 0 ? 'relevance_desc' : initialSort
-  );
+  const [sort, setSort] = useState<IssueSortValue>(initialSort);
   const [onlyGood, setOnlyGood] = useState<boolean>(initialOnlyGood);
 
   // 當外部觸發新搜尋時，重設排序與優良篩選
   useEffect(() => {
     if (trigger === 0) return;
-    setSort(query.trim().length > 0 ? 'relevance_desc' : initialSort);
+    setSort(initialSort);
     setOnlyGood(initialOnlyGood);
   }, [trigger, initialSort, initialOnlyGood, query]);
   const [rawRows, setRawRows] = useState<Row[]>([]);
   const [searching, setSearching] = useState(() => trigger > 0);
+  const [searchError, setSearchError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [page, setPage] = useState<number>(1);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -119,6 +117,8 @@ export function useSearchResults({
   const [detailLoading, setDetailLoading] = useState(false);
   const [favoritePendingId, setFavoritePendingId] = useState<string | null>(null);
   const pageSize = 10;
+
+  useEffect(() => { setPage(1); }, [sort, onlyGood]);
 
   // ---- 真正打 API 的搜尋 ----
   const params = useMemo(() => buildSearchParams(query, filters), [query, filters]);
@@ -178,23 +178,18 @@ export function useSearchResults({
   }, [detailModalOpen, detailPlanId, detailPlan]);
 
   useEffect(() => {
-    if (trigger === 0 || !API_PREFIX) return; // 尚未按搜尋或後端未設定
+    if (trigger === 0) return;
     let aborted = false;
     const controller = new AbortController();
 
     setSearching(true);
+    setSearchError('');
     setRawRows([]);
 
     (async () => {
       try {
-        const url = queryString ? `${API_PREFIX}/search?${queryString}` : `${API_PREFIX}/search`;
-        const res = await fetch(url, {
-          method: 'GET',
-          credentials: 'include',
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json(); // { status, data, count, ... }
+        const url = queryString ? `/teaching-plan/search?${queryString}` : '/teaching-plan/search';
+        const { data: json } = await api.get<{ data: SearchPlan[] }>(url, { signal: controller.signal });
         const items = Array.isArray(json?.data) ? json.data.map(mapPlanToRow) : [];
         if (!aborted) {
           setRawRows(items);
@@ -203,6 +198,7 @@ export function useSearchResults({
         }
       } catch {
         if (!aborted) {
+          setSearchError('目前無法取得搜尋結果，請稍後再試。');
           setRawRows([]);
           setPage(1);
           setSearching(false);
@@ -214,7 +210,7 @@ export function useSearchResults({
       aborted = true;
       controller.abort();
     };
-  }, [trigger, queryString]);
+  }, [trigger, queryString, retryCount]);
 
 
   // ---- 前端排序（保留你原本的互動）----
@@ -276,7 +272,7 @@ export function useSearchResults({
   // ---- 分頁（沿用你原本做法）----
   const total = sortedRows.length;
   const totalPages = Math.max(0, Math.ceil(total / pageSize));
-  const displayTotalPages = Math.max(1, totalPages);
+  const displayTotalPages = totalPages;
   const pageRows = useMemo(() => {
     if (total === 0) return [];
     const start = (page - 1) * pageSize;
@@ -354,6 +350,8 @@ export function useSearchResults({
     onlyGood,
     setOnlyGood,
     searching,
+    searchError,
+    retrySearch: () => setRetryCount((value) => value + 1),
     page,
     setPage,
     total,

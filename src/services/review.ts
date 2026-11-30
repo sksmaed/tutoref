@@ -22,6 +22,18 @@ export interface FamilyPlan {
   job_state: string | null;
   family_id?: string;
   family_name?: string;
+  writer_ids: string[];
+  is_own: boolean;
+  can_edit: boolean;
+  can_write: boolean;
+  can_manage_scope: boolean;
+  scope_included: boolean;
+  eligible: boolean;
+  result: string | null;
+  sheet_url: string;
+  slide_url: string;
+  worksheets: import('./workflow').RevisionFile[];
+  revision: import('./workflow').FinalRevision | null;
 }
 
 /** GET /review/family-submissions 的一列。 */
@@ -78,6 +90,9 @@ export async function submitFamilyRound(
 
 /** GET /review/jobs?assigned_to=me 的一列。 */
 export interface ReviewJobRow {
+  writer_ids: string[];
+  assignment_manual: boolean;
+  rubric_version: number | null;
   id: string;
   plan_id: string;
   tp_name: string;
@@ -100,6 +115,7 @@ export interface ReviewJobRow {
     assignment_state: string;
     /** 該 slot 的提交狀態為 submitted 或 edited。 */
     submitted?: boolean;
+    drafting?: boolean;
   }[];
 }
 
@@ -136,6 +152,9 @@ export interface RubricSnapshot {
 
 /** 總驗工作區帶回來的初驗回饋與作者處理狀況。 */
 export interface InitialFeedbackRecap {
+  id: string;
+  criterion: string;
+  is_reference: boolean;
   body: string;
   status: string;
   responses: string[];
@@ -150,6 +169,8 @@ export interface ReviewSubmissionOut {
   checked_items: { check_item_id: string; deduction_value: string; reason: string }[];
   score: string;
   band: string;
+  category_notes?: Record<string, string>;
+  updated_at?: string;
 }
 
 export interface OwnFinalRecord {
@@ -158,19 +179,27 @@ export interface OwnFinalRecord {
   sheet_failed_reason: string;
   slide_failed_reason: string;
   submitted_at: string | null;
+  review_state: 'draft' | 'submitted';
+  checklist: Record<string, boolean>;
+  feedback_checks: Record<string, string>;
+  overall_comment: string;
+  updated_at: string;
 }
 
 export interface ReviewWorkspace {
   initial_feedback: InitialFeedbackRecap[];
   /** 總驗才有：自己這一 slot 已送出的判定。 */
   my_record: OwnFinalRecord | null;
-  job: { id: string; job_type: string; job_state: string; round_no: number };
+  job: { id: string; job_type: string; job_state: string; round_no: number; locked: boolean; same_family: boolean; is_author: boolean };
   snapshot: {
     metadata: Record<string, unknown>;
     sheet_drive_url: string;
     slide_drive_url: string;
     sheet_present: boolean;
     slide_present: boolean;
+    worksheets?: import('./workflow').RevisionFile[];
+    revision_note?: string;
+    initial_sheet_url?: string;
   };
   rubric: RubricSnapshot | null;
   my_slot: string | null;
@@ -183,6 +212,7 @@ export interface InitialReviewPayload {
   item_reasons: Record<string, string>;
   overall_comment: string;
   private_note: string;
+  category_notes?: Record<string, string>;
 }
 
 export async function fetchMyReviewJobs(termId: string, stage: Round): Promise<ReviewJobRow[]> {
@@ -343,6 +373,7 @@ export interface FinalDecisionOut {
   result_state: string;
   reason: string;
   decided_at: string | null;
+  needs_reconfirmation?: boolean;
 }
 
 export interface FinalRecord {
@@ -371,6 +402,9 @@ export interface ResultRow {
 }
 
 export interface FeedbackItemRow {
+  is_reference?: boolean;
+  criterion?: string;
+  reviewer_label?: string;
   id: string;
   job_id: string;
   body: string;
@@ -490,11 +524,16 @@ export async function uploadRevisedSheet(planId: string, file: File): Promise<{ 
 }
 
 export interface FinalRecordPayload {
-  sheet_result: 'passed' | 'failed';
-  slide_result: 'passed' | 'failed';
+  sheet_result: 'passed' | 'failed' | '';
+  slide_result: 'passed' | 'failed' | '';
   sheet_failed_reason?: string;
   slide_failed_reason?: string;
+  checklist?: Record<string, boolean>;
+  feedback_checks?: Record<string, string>;
+  overall_comment?: string;
 }
+
+export async function saveFinalDraft(jobId: string, payload: FinalRecordPayload) { return (await api.put(`/review/jobs/${jobId}/final-draft`, payload)).data; }
 
 /** 總驗判定：教案紙 / 投影片各自通過或未通過，未通過必填理由（後端也擋）。 */
 export async function submitFinalRecord(jobId: string, payload: FinalRecordPayload): Promise<unknown> {
@@ -589,6 +628,8 @@ export async function fetchFamilyPlansFor(familyId: string, stage: Round): Promi
 }
 
 export interface RubricVersionRow {
+  description?: string;
+  published_by_name?: string | null;
   id: string;
   version: number;
   title: string;
@@ -656,6 +697,12 @@ export type AnnouncementType =
   | 'remedial';
 
 export interface AnnouncementRow {
+  audience_roles?: string[];
+  audience_families?: string[];
+  actions?: string[];
+  stage?: Round | '';
+  is_read?: boolean;
+  dismissed?: boolean;
   id: string;
   announcement_type: AnnouncementType;
   title: string;
@@ -740,6 +787,7 @@ export async function publishAnnouncementDraft(id: string): Promise<Announcement
 }
 
 export interface JobReviewRow {
+  category_notes?: Record<string, string>;
   slot_label: string;
   reviewer_name: string;
   /** null 代表這一格還沒提交（草稿不算）。 */
@@ -749,7 +797,7 @@ export interface JobReviewRow {
   overall_comment: string;
   private_note: string;
   checked_items: { label: string; category: string; deduction_value: string; reason: string }[];
-  record: FinalRecord | null;
+  record: (FinalRecord & { overall_comment?: string; checklist?: Record<string, boolean>; feedback_checks?: Record<string, string> }) | null;
 }
 
 /** 教案組查看所有 reviewer 各自寫了什麼；作者端不會用到這支。 */

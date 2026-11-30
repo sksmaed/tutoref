@@ -24,12 +24,18 @@ const UploadPage = () => {
     showErrorModal,
     setShowErrorModal,
     isReplacingSheet,
+    isEditingExisting,
+    handleSheetReupload,
     uploadMode,
+    fileLocked,
     uploadModeModalOpen,
     currentTerm,
     currentTermLoading,
     currentTermError,
     currentPlan,
+    completion,
+    finishUpload,
+    showSlideUpload,
     editorRef,
     handleFileUpload,
     handleSelectUploadMode,
@@ -48,7 +54,7 @@ const UploadPage = () => {
   return (
     <div className="w-full h-full bg-black-100 flex flex-col items-center pt-8 sm:pt-[60px] px-4 sm:px-0">
       <h1 className="text-[28px] sm:text-[40px] leading-normal font-bold text-black-900 mb-6 sm:mb-10">
-        {isReplacingSheet ? '重新上傳教案紙' : '上傳教案'}
+        {isReplacingSheet ? '重新上傳教案紙' : isEditingExisting ? '編輯教案' : '上傳教案'}
       </h1>
 
       {!isReplacingSheet && uploadMode && (
@@ -58,6 +64,7 @@ const UploadPage = () => {
             : '歸檔過去教案・上傳後公開檢索'}
         </div>
       )}
+      {isEditingExisting && fileLocked && <p className="mb-5 text-[15px] text-black-700">教案組已鎖定檔案上傳，文字資訊仍可修改。</p>}
 
       {!showPreview && !showEditor ? (
         <UploadDropzone
@@ -71,6 +78,7 @@ const UploadPage = () => {
       ) : showPreview ? (
         /* 預覽表格 */
         <>
+          {!isEditingExisting && !isReplacingSheet && <p className="mb-4 text-[15px] text-black-700">確認後放入：{uploadMode === 'current' ? `家內教案（${currentPlan?.team ?? ''}家）` : '已歸檔教案'}</p>}
           {currentPlan && (
             <TeachingPlanPreview
               plan={currentPlan}
@@ -93,7 +101,7 @@ const UploadPage = () => {
               disabled={isUploading}
               className="text-base leading-normal bg-primary-900 text-white font-bold"
             >
-              {isReplacingSheet ? '確認替換' : '確認上傳'}
+              {isReplacingSheet ? '確認替換' : isEditingExisting ? '完成編輯' : '確認上傳'}
             </Button>
           </div>
         </>
@@ -111,7 +119,9 @@ const UploadPage = () => {
               onCancel={handleEditorCancel}
               onValidationChange={handleValidationChange}
               onSlideFileSelect={handleSlideFileSelect}
-              showSlideUpload={!isReplacingSheet}
+              showSlideUpload={showSlideUpload}
+              lockOrganization={!!currentPlan.id}
+              onSheetReupload={handleSheetReupload}
             />
           )}
 
@@ -168,6 +178,7 @@ const UploadPage = () => {
         onSelect={handleSelectUploadMode}
         onCancel={handleCancelUploadMode}
       />
+      <Modal open={!!completion} description={completion?.message ?? ''} confirmText="我知道了" onClose={finishUpload} />
     </div>
   );
 };

@@ -1,15 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  BookOpen,
-  ClipboardCheck,
-  FileText,
+  Archive,
+  Award,
+  Bell,
+  Feather,
+  Folder,
   Heart,
   Home,
-  LayoutDashboard,
-  ListChecks,
-  Megaphone,
+  Lightbulb,
+  List,
   Search,
-  Upload,
   Users,
 } from 'lucide-react';
 import type { Capability } from '@/features/review-shared/types';
@@ -41,6 +41,7 @@ export interface NavGroup {
   key: string;
   /** 沒有 label 的分組直接列出項目。 */
   label?: string;
+  visible?: (ctx: NavContext) => boolean;
   items: NavItem[];
 }
 
@@ -53,11 +54,11 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'main',
     items: [
       { key: 'search', label: '教案檢索', icon: Search, href: '/' },
-      { key: 'resources', label: '學習資源', icon: BookOpen, href: '/package' },
+      { key: 'resources', label: '學習資源', icon: Lightbulb, href: '/package' },
       {
         key: 'announcement',
         label: '訊息公告',
-        icon: Megaphone,
+        icon: Bell,
         href: '/announcement',
         visible: loggedIn,
       },
@@ -69,8 +70,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       {
         key: 'plans-mine',
-        label: '已上傳教案',
-        icon: Upload,
+        label: '已歸檔教案',
+        icon: Folder,
         href: '/plans/mine',
         match: ['/plans/mine', /^\/plans\/[^/]+\/edit/, '/manage', '/upload'],
         visible: loggedIn,
@@ -87,6 +88,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     key: 'review',
     label: '教案驗收',
+    visible: (ctx) => ctx.authenticated && has(ctx, 'review.access'),
     items: [
       {
         key: 'review-family',
@@ -98,14 +100,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         key: 'review-tasks',
         label: '我的驗收任務',
-        icon: ClipboardCheck,
+        icon: Feather,
         href: '/review/tasks',
         visible: (ctx) => has(ctx, 'plan.author', 'review.submit'),
       },
       {
         key: 'admin-review',
         label: '本期驗收管理',
-        icon: LayoutDashboard,
+        icon: List,
         href: '/admin/review',
         visible: (ctx) => has(ctx, 'review.manage'),
       },
@@ -113,7 +115,8 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     key: 'admin',
-    label: '教案組管理',
+    label: '團本管理',
+    visible: (ctx) => ctx.authenticated && has(ctx, 'organization.manage'),
     items: [
       {
         key: 'admin-members',
@@ -125,14 +128,14 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         key: 'admin-plans',
         label: '教案管理',
-        icon: FileText,
+        icon: Archive,
         href: '/admin/plans',
         visible: (ctx) => has(ctx, 'admin.enter'),
       },
       {
         key: 'admin-rubric',
         label: '驗收標準',
-        icon: ListChecks,
+        icon: Award,
         href: '/admin/rubric',
         visible: (ctx) => has(ctx, 'rubric.manage'),
       },
@@ -148,7 +151,7 @@ export const EXTERNAL_LINKS = [
   },
   {
     key: 'report',
-    label: '錯誤回報',
+    label: '回報錯誤',
     href: 'https://docs.google.com/forms/d/e/1FAIpQLSd-HbyD2VIXggG_6_YxHAxliwC4ZF0EtvfgZPy7WjwS-0RhLg/viewform?usp=sharing',
   },
 ];
@@ -169,7 +172,7 @@ export function isItemActive(item: NavItem, ctx: NavContext, pathname: string | 
 
 /** 依身分篩掉看不到的項目與空分組。 */
 export function visibleGroups(ctx: NavContext): NavGroup[] {
-  return NAV_GROUPS.map((group) => ({
+  return NAV_GROUPS.filter((group) => !group.visible || group.visible(ctx)).map((group) => ({
     ...group,
     items: group.items.filter((item) => !item.visible || item.visible(ctx)),
   })).filter((group) => group.items.length > 0);

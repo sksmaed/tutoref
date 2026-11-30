@@ -52,7 +52,7 @@ export default function ResultsToolbar({
         </div>
       </div>
 
-      {/* 桌機版：原有兩行布局 */}
+      {/* 桌面版：結果筆數與右側篩選／排序。 */}
       <div className="hidden md:flex flex-wrap items-end gap-x-3 gap-y-2">
         <div className="flex items-end gap-3 w-full sm:w-auto">
           <h2 className="whitespace-nowrap text-[17px] leading-[150%] font-bold font-['Noto_Sans_TC'] text-black-900">
@@ -80,7 +80,7 @@ export default function ResultsToolbar({
             />
             <span className="text-[14px] leading-[150%] font-normal font-['Noto_Sans_TC']">優良教案</span>
           </button>
-          <IssueSortDropdown value={sort} onChange={onSortChange} />
+          <IssueSortDropdown value={sort} onChange={onSortChange} width={172} />
         </div>
       </div>
     </>

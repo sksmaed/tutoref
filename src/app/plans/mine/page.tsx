@@ -71,14 +71,14 @@ export default function MineAllPage() {
     // 快取先行：先顯示上次的清單，再背景更新
     const cachedRows = readSessionJson<Row[]>(MINE_PLANS_CACHE_KEY);
     if (Array.isArray(cachedRows) && cachedRows.length > 0) {
-      setRows(cachedRows);
+      setRows(cachedRows.filter(row => row.visibilityStatus === 'public'));
     }
 
     (async () => {
       try {
         const plans = await fetchMyTeachingPlans();
         if (!mounted) return;
-        const mappedRows = plans.map(mapMyPlanToRow);
+        const mappedRows = plans.filter(plan => plan.visibility_status === 'public').map(mapMyPlanToRow);
         setRows(mappedRows);
         writeSessionJson(MINE_PLANS_CACHE_KEY, mappedRows);
       } catch (error) {
@@ -170,8 +170,8 @@ export default function MineAllPage() {
   return (
     <>
       <PageHead
-        title="已上傳教案"
-        subtitle="新增與維護自己的教案；重新上傳教案紙或投影片會直接覆蓋原檔案。"
+        title="已歸檔教案"
+        subtitle="已完成驗收並公開，或由過去期別上傳的教案。本期尚在驗收的教案請至家內教案查看。"
         actions={
           <button type="button" className={BTN_PRIMARY} onClick={() => router.push('/upload')}>
             ＋ 上傳教案

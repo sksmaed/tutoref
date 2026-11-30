@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchFamilyPlans,
+  fetchFamilyPlansFor,
   fetchFamilySubmissions,
   submitFamilyRound,
   type FamilyPlan,
@@ -23,7 +24,7 @@ export interface FamilyReviewData {
  * 驗收資料一律不進 sessionStorage（§5.1）——多人同時操作，過期快取會讓人做錯決定。
  * mutation 之後一律 reload()，不手動 patch local state（§5.2）。
  */
-export function useFamilyReview(round: Round) {
+export function useFamilyReview(round: Round, requestedFamilyId?: string) {
   const { context } = useTermContext();
   const [data, setData] = useState<FamilyReviewData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,13 +34,14 @@ export function useFamilyReview(round: Round) {
   // 同一次送出操作重試時沿用同一把 key；成功後才丟掉（§5.3）
   const idempotencyKeyRef = useRef<string | null>(null);
 
-  const familyId = context?.membership?.family_id ?? null;
+  const familyId = requestedFamilyId || context?.roles.find((role) => role.role === 'parent')?.family_id || context?.membership?.family_id || null;
+  useEffect(() => { idempotencyKeyRef.current = null; }, [familyId, round]);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
       const [plans, submissions] = await Promise.all([
-        fetchFamilyPlans(round),
+        familyId ? fetchFamilyPlansFor(familyId, round) : fetchFamilyPlans(round),
         fetchFamilySubmissions(round),
       ]);
       // 只認自己家那一列。有 review.manage 的人（組長）會拿到全部六家，

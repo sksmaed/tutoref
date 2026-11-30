@@ -14,6 +14,7 @@ interface TeachingPlanEditorProps {
   onSlideFileSelect?: (file: File | null) => void;
   onSheetReupload?: () => void;
   showSlideUpload?: boolean;
+  lockOrganization?: boolean;
 }
 
 export interface TeachingPlanEditorRef {
@@ -36,6 +37,7 @@ const TeachingPlanEditor = forwardRef<TeachingPlanEditorRef, TeachingPlanEditorP
   onSlideFileSelect,
   onSheetReupload,
   showSlideUpload = true,
+  lockOrganization = false,
 }, ref) => {
   const {
     editedPlan,
@@ -96,21 +98,21 @@ const TeachingPlanEditor = forwardRef<TeachingPlanEditorRef, TeachingPlanEditorP
             <tr>
               <td className={LABEL_CELL_MIDDLE}>家別</td>
               <td className={VALUE_CELL_MIDDLE} colSpan={3}>
-                <EditorChoiceCell
+                <fieldset disabled={lockOrganization} className="disabled:opacity-60"><EditorChoiceCell
                   field="team"
                   options={filterOptions.team}
                   selectedValue={editedPlan.team}
                   onChange={handleChange}
                   onBlur={handleBlur}
                   showWarning={shouldShowEmptyWarning('team')}
-                />
+                /></fieldset>
               </td>
             </tr>
 
             {/* 期數 */}
             <tr>
               <td className={LABEL_CELL_MIDDLE}>期數</td>
-              <td className={VALUE_CELL_MIDDLE} colSpan={3}>
+              <td className={VALUE_CELL_MIDDLE} colSpan={3}><fieldset disabled={lockOrganization} className="disabled:opacity-60">
                 <div className="space-y-3">
                   <div className="flex items-center gap-6">
                     <div className="flex flex-col gap-1">
@@ -169,7 +171,7 @@ const TeachingPlanEditor = forwardRef<TeachingPlanEditorRef, TeachingPlanEditorP
                   </div>
                 </div>
                 {shouldShowEmptyWarning('semester') && <EmptyFieldWarning />}
-              </td>
+              </fieldset></td>
             </tr>
 
             {/* 撰寫者 */}

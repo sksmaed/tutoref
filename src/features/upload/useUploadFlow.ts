@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { TeachingPlan } from '@/types/api';
 import { TeachingPlanEditorRef } from '@/features/teaching-plan/TeachingPlanEditor';
 import { useToast } from '@/hooks/use-toast';
-import { setFlash } from '@/lib/flash';
 import { CSRF_HEADER_NAME, ensureCsrfToken } from '@/lib/csrf';
 import { updateMineCacheAfterEdit } from '@/features/manage/cache';
 import { useTermContext } from '@/features/review-shared/useTermContext';
@@ -27,7 +26,8 @@ export function useUploadFlow() {
   const replacePlanIdFromQuery = searchParams?.get('replacePlanId');
   const isReplacingSheet = Boolean(replacePlanIdFromQuery);
   const isCreatingPlan = !planIdFromQuery && !replacePlanIdFromQuery;
-  const [uploadMode, setUploadMode] = useState<UploadMode | null>(null);
+  const [uploadMode, setUploadMode] = useState<UploadMode | null>(searchParams?.get('entry') === 'family' ? 'current' : 'archive');
+  const [completion, setCompletion] = useState<{ message: string; destination: string } | null>(null);
   const [parsedPlans, setParsedPlans] = useState<TeachingPlan[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -41,12 +41,15 @@ export function useUploadFlow() {
   const [slidePdfFile, setSlidePdfFile] = useState<File | null>(null); // 儲存選中的PDF檔案對象
   const [tempFileId, setTempFileId] = useState<string>('');
   const [replacementBasePlan, setReplacementBasePlan] = useState<TeachingPlan | null>(null);
+  const [fileLocked, setFileLocked] = useState(false);
   const editorRef = useRef<TeachingPlanEditorRef>(null);
   const loadedPlanIdRef = useRef<string | null>(null);
   const { toast } = useToast();
   const { context: termContext, loading: currentTermLoading, error: currentTermError } = useTermContext();
   const currentTerm = termContext?.current_term ?? null;
-  const uploadModeModalOpen = isCreatingPlan && uploadMode === null;
+  const uploadModeModalOpen = false;
+  const isCurrentPlan = (plan: TeachingPlan) => !!currentTerm && splitSemester(plan.semester ?? '').academicYear === currentTerm.academic_year && splitSemester(plan.semester ?? '').semesterPeriod === currentTerm.semester_period;
+  const destinationFor = (plan: TeachingPlan) => isCurrentPlan(plan) ? `/review/family?familyId=${termContext?.memberships?.find(item => item.family_name === plan.team)?.family_id ?? ''}&round=${termContext?.stage_state?.initial.result_published ? 'final' : 'initial'}` : '/plans/mine';
 
   const handleSelectUploadMode = (mode: UploadMode) => {
     if (mode === 'current' && !currentTerm) return;
@@ -123,6 +126,7 @@ export function useUploadFlow() {
         }
 
         const detail = JSON.parse(raw);
+        setFileLocked(!!detail.file_upload_locked);
         const normalizedPlan = normalizeTeachingPlan(detail);
         setParsedPlans([normalizedPlan]);
         setTempFileId('');
@@ -180,6 +184,7 @@ export function useUploadFlow() {
         }
 
         const detail = JSON.parse(raw);
+        if (detail.file_upload_locked) throw new Error('教案組已鎖定檔案上傳，目前只能修改文字資料。');
         if (detail?.in_review_pipeline) {
           throw new Error('這份教案已進入驗收，請到「本期教案」上傳修改版。');
         }
@@ -261,19 +266,16 @@ export function useUploadFlow() {
         throw new Error('解析成功但未取得暫存檔 ID');
       }
 
-      const extractedPlan =
-        uploadMode === 'current' && currentTerm
-          ? {
-              ...data,
-              academic_year: currentTerm.academic_year,
-              semester_period: currentTerm.semester_period,
-            }
-          : data;
+      const extractedPlan = data;
       const normalizedPlan = normalizeTeachingPlan({
         ...extractedPlan,
+        ...(!extractedPlan.team && searchParams?.get('familyId') ? { team: termContext?.memberships?.find(item => item.family_id === searchParams.get('familyId'))?.family_name ?? '' } : {}),
         ...(isReplacingSheet && replacementBasePlan
           ? {
               id: replacePlanIdFromQuery,
+              team: replacementBasePlan.team,
+              academic_year: splitSemester(replacementBasePlan.semester).academicYear,
+              semester_period: splitSemester(replacementBasePlan.semester).semesterPeriod,
               post_class_notes: replacementBasePlan.completion_notes ?? '',
               sheet_pdf: replacementBasePlan.sheet_pdf ?? '',
               slide_pdf: replacementBasePlan.slide_pdf ?? '',
@@ -541,14 +543,8 @@ export function useUploadFlow() {
 
         const detail = JSON.parse(raw);
         updateMineCacheAfterEdit(detail);
-        setFlash({
-          type: 'success',
-          title: '教案紙更新已送出！',
-          message: '欄位與教案紙正在背景替換；公開教案才會同步更新搜尋索引。',
-          timeout: 5000,
-        });
         handlePreviewReset();
-        router.push('/plans/mine');
+        setCompletion({ message: '教案紙更新已送出，檔案正在背景處理。', destination: destinationFor(plan) });
       } catch (error: any) {
         console.error('Replace sheet error:', error);
         toast({
@@ -564,10 +560,7 @@ export function useUploadFlow() {
 
     if (!tempFileId) {
       if (plan?.id) {
-        toast({
-          title: '✅ 教案已更新',
-          description: '教案內容已儲存，如需更多變更請持續編輯。',
-        });
+        setCompletion({ message: '教案內容已更新。', destination: destinationFor(plan) });
         return;
       }
 
@@ -579,21 +572,13 @@ export function useUploadFlow() {
       return;
     }
 
-    const payload = toCreatePayload(plan, uploadMode ?? undefined);
     const selectedPeriod = splitSemester(plan.semester ?? '');
-    if (
-      uploadMode === 'archive' &&
-      currentTerm &&
+    const isCurrent = !!currentTerm &&
       selectedPeriod.academicYear === currentTerm.academic_year &&
-      selectedPeriod.semesterPeriod === currentTerm.semester_period
-    ) {
-      toast({
-        title: '❌ 期數不符合歸檔條件',
-        description: `${currentTerm.label} 是本期教案，請返回並選擇「上傳本期教案」。`,
-        variant: 'destructive',
-      });
-      return;
-    }
+      selectedPeriod.semesterPeriod === currentTerm.semester_period;
+    const family = termContext?.memberships?.find(item => item.family_name === plan.team && item.can_upload);
+    if (isCurrent && !family) { toast({ title: '無法上傳本期教案', description: '請選擇你具有撰寫權限的家別。', variant: 'destructive' }); return; }
+    const payload = { ...toCreatePayload(plan, isCurrent ? 'current' : 'archive'), ...(isCurrent ? { term_id: currentTerm.id, family_id: family!.family_id } : {}) };
 
     setIsUploading(true);
     try {
@@ -627,21 +612,12 @@ export function useUploadFlow() {
         throw new Error(`Unexpected content-type: ${contentType} — ${raw.slice(0, 200)}`);
       }
 
-      JSON.parse(raw);
+      const created = JSON.parse(raw);
 
-      setFlash({
-        type: 'success',
-        title: '教案上傳成功！',
-        message:
-          uploadMode === 'archive'
-            ? '過去教案已公開，搜尋索引正在背景建立。'
-            : '本期教案已存入教案管理，總驗通過並公告後才會開放檢索。',
-        timeout: 5000,
-      });
+      setCompletion({ message: !isCurrent ? '歷史教案已歸檔，搜尋索引將在背景建立。' : created.participation === 'late' ? '本期教案已新增。本家初驗已送出，這份教案本期不再進入驗收。' : created.participation === 'excluded' ? '本期教案已新增。教案組已鎖定上傳，這份教案預設不參與驗收。' : '本期教案已新增，接下來由家長確認並送出驗收。', destination: isCurrent ? `/review/family?familyId=${family!.family_id}&round=${created.destination_stage ?? 'initial'}` : '/plans/mine' });
 
       handlePreviewReset();
       loadedPlanIdRef.current = null;
-      router.push('/plans/mine');
     } catch (error: any) {
       console.error('Create error:', error);
       toast({
@@ -665,12 +641,18 @@ export function useUploadFlow() {
     showErrorModal,
     setShowErrorModal,
     isReplacingSheet,
-    uploadMode,
+    isEditingExisting: !!planIdFromQuery,
+    handleSheetReupload: planIdFromQuery && !fileLocked ? () => router.push(`/upload?replacePlanId=${planIdFromQuery}`) : undefined,
+    uploadMode: currentPlan ? (isCurrentPlan(currentPlan) ? 'current' : 'archive') : uploadMode,
+    fileLocked,
     uploadModeModalOpen,
     currentTerm,
     currentTermLoading,
     currentTermError,
     currentPlan,
+    completion,
+    finishUpload: () => { if (completion) router.push(completion.destination); },
+    showSlideUpload: !isReplacingSheet && (!currentPlan || !currentTerm || splitSemester(currentPlan.semester).academicYear !== currentTerm.academic_year || splitSemester(currentPlan.semester).semesterPeriod !== currentTerm.semester_period),
     editorRef,
     // 事件
     handleFileUpload,

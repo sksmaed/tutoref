@@ -44,7 +44,8 @@ const LoginPage: React.FC = () => {
         message: '可以開始檢索教案囉～',
         timeout: 5000,
       });
-      router.push('/'); // 與你原本行為一致
+      const requestedNext = new URLSearchParams(window.location.search).get('next');
+      router.push(requestedNext?.startsWith('/claim-invitation?token=') ? requestedNext : '/');
     } catch (e: any) {
       setSubmitting(false);
       const errorCode: string | undefined = e?.code;
@@ -119,7 +120,9 @@ const LoginPage: React.FC = () => {
 
   const handleGoogleLogin = async () => {
     try {
-      await initiateGoogleLogin(); // 會自動導到 Google
+      const requestedNext = new URLSearchParams(window.location.search).get('next');
+      if (requestedNext?.startsWith('/claim-invitation?token=')) sessionStorage.setItem('memberInvitationReturn', requestedNext);
+      await initiateGoogleLogin();
     } catch (e: any) {
       setFailText(e.message || 'Google 登入初始化失敗');
       setFailOpen(true);
