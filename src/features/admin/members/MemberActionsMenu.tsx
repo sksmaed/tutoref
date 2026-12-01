@@ -98,6 +98,9 @@ export function MemberActionsMenu({ member, open, disabled, onOpenChange, onEdit
     {open && createPortal(<div ref={menuRef} id={id} role="menu" aria-label={`${member.name}的更多操作`}
       style={{ top: position?.top ?? 0, left: position?.left ?? 0, visibility: position ? 'visible' : 'hidden', maxHeight: 'calc(100dvh - 16px)' }}
       className="fixed z-[60] w-44 overflow-y-auto rounded-lg border border-black-200 bg-white p-1 font-['Noto_Sans_TC'] shadow-[0_4px_16px_rgba(0,0,0,0.12)]"
+      // Safari/Firefox on macOS don't focus buttons on click, so the focused item would blur with
+      // relatedTarget=null and close the menu before the click lands. Keep focus put while clicking.
+      onMouseDown={(event) => event.preventDefault()}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null) && event.relatedTarget !== triggerRef.current) onOpenChange(false);
       }}

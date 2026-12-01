@@ -120,6 +120,9 @@ export default function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
           id={menuId}
           role="menu"
           aria-label="帳號選單"
+          // Safari/Firefox on macOS don't focus buttons/links on click, so the focused item would blur with
+          // relatedTarget=null and close the menu before the click lands. Keep focus put while clicking.
+          onMouseDown={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
             if (!keys.includes(event.key)) return;
