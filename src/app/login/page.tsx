@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import LoginSignupBoard from '@/features/auth/LoginSignupBoard';
 import { setFlash } from '@/lib/flash';
 import { Modal } from '@/components/ui/Modal';
-import { login as apiLogin, register as apiRegister, initiateGoogleLogin } from "@/services/auth";
+import { register as apiRegister, initiateGoogleLogin } from "@/services/auth";
 import { useAuth } from "@/features/auth/useAuth";
 
 
@@ -21,7 +21,7 @@ const LoginPage: React.FC = () => {
   const [signupOnConfirm, setSignupOnConfirm] = useState<(() => void) | undefined>(undefined);
   const [forceTab, setForceTab] = useState<'login' | 'signup' | undefined>(undefined);
 
-  const { refresh, authenticated } = useAuth();
+  const { login, authenticated } = useAuth();
 
   useEffect(() => {
     if (!authenticated) {
@@ -35,8 +35,7 @@ const LoginPage: React.FC = () => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await apiLogin(email, password);
-      await refresh(); // 👈 讓 Navbar 立刻知道已登入
+      await login(email, password); // 內部會清掉舊的 term context 快取再 refresh
       setSubmitting(false);
 
       setFlash({
@@ -45,7 +44,8 @@ const LoginPage: React.FC = () => {
         message: '可以開始檢索教案囉～',
         timeout: 5000,
       });
-      router.push('/'); // 與你原本行為一致
+      const requestedNext = new URLSearchParams(window.location.search).get('next');
+      router.push(requestedNext?.startsWith('/claim-invitation?token=') ? requestedNext : '/');
     } catch (e: any) {
       setSubmitting(false);
       const errorCode: string | undefined = e?.code;
@@ -120,7 +120,9 @@ const LoginPage: React.FC = () => {
 
   const handleGoogleLogin = async () => {
     try {
-      await initiateGoogleLogin(); // 會自動導到 Google
+      const requestedNext = new URLSearchParams(window.location.search).get('next');
+      if (requestedNext?.startsWith('/claim-invitation?token=')) sessionStorage.setItem('memberInvitationReturn', requestedNext);
+      await initiateGoogleLogin();
     } catch (e: any) {
       setFailText(e.message || 'Google 登入初始化失敗');
       setFailOpen(true);

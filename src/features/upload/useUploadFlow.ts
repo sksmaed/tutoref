@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { TeachingPlan } from '@/types/api';
 import { TeachingPlanEditorRef } from '@/features/teaching-plan/TeachingPlanEditor';
 import { useToast } from '@/hooks/use-toast';
-import { setFlash } from '@/lib/flash';
 import { CSRF_HEADER_NAME, ensureCsrfToken } from '@/lib/csrf';
-import { normalizeTeachingPlan, toUpdatePayload, toCreatePayload } from './transformers';
+import { updateMineCacheAfterEdit } from '@/features/manage/cache';
+import { useTermContext } from '@/features/review-shared/useTermContext';
+import { normalizeTeachingPlan, splitSemester, toUpdatePayload, toCreatePayload } from './transformers';
+import type { UploadMode } from './types';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 const API_PREFIX = BACKEND_URL ? `${BACKEND_URL}/teaching-plan` : '';
@@ -20,6 +22,12 @@ const API_PREFIX = BACKEND_URL ? `${BACKEND_URL}/teaching-plan` : '';
 export function useUploadFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const planIdFromQuery = searchParams?.get('planId');
+  const replacePlanIdFromQuery = searchParams?.get('replacePlanId');
+  const isReplacingSheet = Boolean(replacePlanIdFromQuery);
+  const isCreatingPlan = !planIdFromQuery && !replacePlanIdFromQuery;
+  const [uploadMode, setUploadMode] = useState<UploadMode | null>(searchParams?.get('entry') === 'family' ? 'current' : 'archive');
+  const [completion, setCompletion] = useState<{ message: string; destination: string } | null>(null);
   const [parsedPlans, setParsedPlans] = useState<TeachingPlan[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -32,9 +40,25 @@ export function useUploadFlow() {
   const [preEditSlideFile, setPreEditSlideFile] = useState<string>(''); // 編輯前的slide檔案狀態，用於取消編輯時恢復
   const [slidePdfFile, setSlidePdfFile] = useState<File | null>(null); // 儲存選中的PDF檔案對象
   const [tempFileId, setTempFileId] = useState<string>('');
+  const [replacementBasePlan, setReplacementBasePlan] = useState<TeachingPlan | null>(null);
+  const [fileLocked, setFileLocked] = useState(false);
   const editorRef = useRef<TeachingPlanEditorRef>(null);
   const loadedPlanIdRef = useRef<string | null>(null);
   const { toast } = useToast();
+  const { context: termContext, loading: currentTermLoading, error: currentTermError } = useTermContext();
+  const currentTerm = termContext?.current_term ?? null;
+  const uploadModeModalOpen = false;
+  const isCurrentPlan = (plan: TeachingPlan) => !!currentTerm && splitSemester(plan.semester ?? '').academicYear === currentTerm.academic_year && splitSemester(plan.semester ?? '').semesterPeriod === currentTerm.semester_period;
+  const destinationFor = (plan: TeachingPlan) => isCurrentPlan(plan) ? `/review/family?familyId=${termContext?.memberships?.find(item => item.family_name === plan.team)?.family_id ?? ''}&round=${termContext?.stage_state?.initial.result_published ? 'final' : 'initial'}` : '/plans/mine';
+
+  const handleSelectUploadMode = (mode: UploadMode) => {
+    if (mode === 'current' && !currentTerm) return;
+    setUploadMode(mode);
+  };
+
+  const handleCancelUploadMode = () => {
+    router.push('/manage');
+  };
 
   const currentPlan = useMemo(() => {
     if (!parsedPlans.length) return null;
@@ -71,10 +95,8 @@ export function useUploadFlow() {
     setTempFileId('');
   };
 
-  const planIdFromQuery = searchParams?.get('planId');
-
   useEffect(() => {
-    if (!API_PREFIX || !planIdFromQuery) {
+    if (!API_PREFIX || !planIdFromQuery || isReplacingSheet) {
       return;
     }
 
@@ -104,6 +126,7 @@ export function useUploadFlow() {
         }
 
         const detail = JSON.parse(raw);
+        setFileLocked(!!detail.file_upload_locked);
         const normalizedPlan = normalizeTeachingPlan(detail);
         setParsedPlans([normalizedPlan]);
         setTempFileId('');
@@ -134,10 +157,70 @@ export function useUploadFlow() {
     };
 
     fetchExistingPlan();
-  }, [API_PREFIX, planIdFromQuery, toast]);
+  }, [API_PREFIX, isReplacingSheet, planIdFromQuery, toast]);
+
+  useEffect(() => {
+    if (!API_PREFIX || !replacePlanIdFromQuery) {
+      setReplacementBasePlan(null);
+      return;
+    }
+
+    let mounted = true;
+    const fetchReplacementBase = async () => {
+      setIsUploading(true);
+      try {
+        const res = await fetch(`${API_PREFIX}/detail/${replacePlanIdFromQuery}`, {
+          method: 'GET',
+          credentials: 'include',
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const raw = await res.text();
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText} — ${raw.slice(0, 200)}`);
+        }
+        if (!contentType.includes('application/json')) {
+          throw new Error(`Unexpected content-type: ${contentType} — ${raw.slice(0, 200)}`);
+        }
+
+        const detail = JSON.parse(raw);
+        if (detail.file_upload_locked) throw new Error('教案組已鎖定檔案上傳，目前只能修改文字資料。');
+        if (detail?.in_review_pipeline) {
+          throw new Error('這份教案已進入驗收，請到「本期教案」上傳修改版。');
+        }
+        if (mounted) {
+          setReplacementBasePlan(normalizeTeachingPlan(detail));
+        }
+      } catch (error: any) {
+        console.error('Load replacement base error:', error);
+        toast({
+          title: '❌ 無法重新上傳',
+          description: String(error?.message || '無法載入原教案，請稍後再試。'),
+          variant: 'destructive',
+        });
+        router.replace(`/plans/${replacePlanIdFromQuery}/edit`);
+      } finally {
+        if (mounted) setIsUploading(false);
+      }
+    };
+
+    fetchReplacementBase();
+    return () => {
+      mounted = false;
+    };
+  }, [replacePlanIdFromQuery, router, toast]);
 
   const handleSubmit = async () => {
     if (!uploadedFile) return;
+
+    if (isCreatingPlan && !uploadMode) {
+      toast({
+        title: '請先選擇上傳方式',
+        description: '請選擇上傳本期教案或歸檔過去教案。',
+        variant: 'destructive',
+      });
+      return;
+    }
 
     if (uploadedFile.type !== 'application/pdf' && !uploadedFile.name.toLowerCase().endsWith('.pdf')) {
       setShowErrorModal(true);
@@ -183,7 +266,22 @@ export function useUploadFlow() {
         throw new Error('解析成功但未取得暫存檔 ID');
       }
 
-      const normalizedPlan = normalizeTeachingPlan(data);
+      const extractedPlan = data;
+      const normalizedPlan = normalizeTeachingPlan({
+        ...extractedPlan,
+        ...(!extractedPlan.team && searchParams?.get('familyId') ? { team: termContext?.memberships?.find(item => item.family_id === searchParams.get('familyId'))?.family_name ?? '' } : {}),
+        ...(isReplacingSheet && replacementBasePlan
+          ? {
+              id: replacePlanIdFromQuery,
+              team: replacementBasePlan.team,
+              academic_year: splitSemester(replacementBasePlan.semester).academicYear,
+              semester_period: splitSemester(replacementBasePlan.semester).semesterPeriod,
+              post_class_notes: replacementBasePlan.completion_notes ?? '',
+              sheet_pdf: replacementBasePlan.sheet_pdf ?? '',
+              slide_pdf: replacementBasePlan.slide_pdf ?? '',
+            }
+          : {}),
+      });
       setParsedPlans([normalizedPlan]);
       setTempFileId(data.temp_file_id);
 
@@ -242,8 +340,8 @@ export function useUploadFlow() {
       setShowCancelConfirm(false);
     };
 
-    if (!updatedPlan?.id) {
-      // 尚未建立於後端，純本地更新
+    if (!updatedPlan?.id || isReplacingSheet) {
+      // 新教案與教案紙替換都等到最後確認才一次寫入後端。
       applyLocalUpdate(updatedPlan);
       toast({
         title: '✅ 編輯完成',
@@ -407,12 +505,62 @@ export function useUploadFlow() {
 
     const plan = currentPlan;
 
+    if (isReplacingSheet) {
+      if (!replacePlanIdFromQuery || !tempFileId) {
+        toast({
+          title: '❌ 缺少資料',
+          description: '找不到替換教案或暫存檔，請重新選擇教案紙。',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      const payload = toCreatePayload(plan);
+      setIsUploading(true);
+      try {
+        const formData = new FormData();
+        formData.append('teaching_plan_temp_file_id', tempFileId);
+        Object.entries(payload).forEach(([key, value]) => {
+          formData.append(key, value != null ? String(value) : '');
+        });
+
+        const csrfToken = await ensureCsrfToken();
+        const res = await fetch(`${API_PREFIX}/detail/${replacePlanIdFromQuery}/replace-sheet`, {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+          headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+        });
+        const contentType = res.headers.get('content-type') || '';
+        const raw = await res.text();
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} ${res.statusText} — ${raw.slice(0, 200)}`);
+        }
+        if (!contentType.includes('application/json')) {
+          throw new Error(`Unexpected content-type: ${contentType} — ${raw.slice(0, 200)}`);
+        }
+
+        const detail = JSON.parse(raw);
+        updateMineCacheAfterEdit(detail);
+        handlePreviewReset();
+        setCompletion({ message: '教案紙更新已送出，檔案正在背景處理。', destination: destinationFor(plan) });
+      } catch (error: any) {
+        console.error('Replace sheet error:', error);
+        toast({
+          title: '❌ 教案紙更新失敗',
+          description: String(error?.message || '請稍後再試。'),
+          variant: 'destructive',
+        });
+      } finally {
+        setIsUploading(false);
+      }
+      return;
+    }
+
     if (!tempFileId) {
       if (plan?.id) {
-        toast({
-          title: '✅ 教案已更新',
-          description: '教案內容已儲存，如需更多變更請持續編輯。',
-        });
+        setCompletion({ message: '教案內容已更新。', destination: destinationFor(plan) });
         return;
       }
 
@@ -424,7 +572,13 @@ export function useUploadFlow() {
       return;
     }
 
-    const payload = toCreatePayload(plan);
+    const selectedPeriod = splitSemester(plan.semester ?? '');
+    const isCurrent = !!currentTerm &&
+      selectedPeriod.academicYear === currentTerm.academic_year &&
+      selectedPeriod.semesterPeriod === currentTerm.semester_period;
+    const family = termContext?.memberships?.find(item => item.family_name === plan.team && item.can_upload);
+    if (isCurrent && !family) { toast({ title: '無法上傳本期教案', description: '請選擇你具有撰寫權限的家別。', variant: 'destructive' }); return; }
+    const payload = { ...toCreatePayload(plan, isCurrent ? 'current' : 'archive'), ...(isCurrent ? { term_id: currentTerm.id, family_id: family!.family_id } : {}) };
 
     setIsUploading(true);
     try {
@@ -458,18 +612,12 @@ export function useUploadFlow() {
         throw new Error(`Unexpected content-type: ${contentType} — ${raw.slice(0, 200)}`);
       }
 
-      JSON.parse(raw);
+      const created = JSON.parse(raw);
 
-      setFlash({
-        type: 'success',
-        title: '教案上傳成功！',
-        message: '感謝你願意跟大家分享教案～',
-        timeout: 5000,
-      });
+      setCompletion({ message: !isCurrent ? '歷史教案已歸檔，搜尋索引將在背景建立。' : created.participation === 'late' ? '本期教案已新增。本家初驗已送出，這份教案本期不再進入驗收。' : created.participation === 'excluded' ? '本期教案已新增。教案組已鎖定上傳，這份教案預設不參與驗收。' : '本期教案已新增，接下來由家長確認並送出驗收。', destination: isCurrent ? `/review/family?familyId=${family!.family_id}&round=${created.destination_stage ?? 'initial'}` : '/plans/mine' });
 
       handlePreviewReset();
       loadedPlanIdRef.current = null;
-      router.push('/plans/mine');
     } catch (error: any) {
       console.error('Create error:', error);
       toast({
@@ -492,10 +640,24 @@ export function useUploadFlow() {
     showCancelConfirm,
     showErrorModal,
     setShowErrorModal,
+    isReplacingSheet,
+    isEditingExisting: !!planIdFromQuery,
+    handleSheetReupload: planIdFromQuery && !fileLocked ? () => router.push(`/upload?replacePlanId=${planIdFromQuery}`) : undefined,
+    uploadMode: currentPlan ? (isCurrentPlan(currentPlan) ? 'current' : 'archive') : uploadMode,
+    fileLocked,
+    uploadModeModalOpen,
+    currentTerm,
+    currentTermLoading,
+    currentTermError,
     currentPlan,
+    completion,
+    finishUpload: () => { if (completion) router.push(completion.destination); },
+    showSlideUpload: !isReplacingSheet && (!currentPlan || !currentTerm || splitSemester(currentPlan.semester).academicYear !== currentTerm.academic_year || splitSemester(currentPlan.semester).semesterPeriod !== currentTerm.semester_period),
     editorRef,
     // 事件
     handleFileUpload,
+    handleSelectUploadMode,
+    handleCancelUploadMode,
     handleSubmit,
     handleEditorSave,
     handleValidationChange,

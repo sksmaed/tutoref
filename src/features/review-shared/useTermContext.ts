@@ -8,7 +8,7 @@ import type { Capability, TermContext } from './types';
 /**
  * GET /review/me/context 的唯一入口——全站角色與能力都從這裡來。
  *
- * 快取規則（見 docs/REVIEW_MODULE_PLAN.md §5.1）：驗收資料一律不進 sessionStorage，
+ * 快取規則（見 AGENTS.md「慣例與注意事項」）：驗收資料一律不進 sessionStorage，
  * 但 context 例外，可在「單次 session 記憶體內」共用，因為 Navbar 與每個頁面都要用，
  * 而角色不會在使用中變動。登入 / 登出時必須呼叫 clearTermContextCache()。
  */
@@ -52,9 +52,10 @@ function loadTermContext(force = false): Promise<TermContext | null> {
         return data;
       })
       .catch((error) => {
-        // 沒有期別 / 沒有身分都可能失敗；當成「沒有任何能力」處理，不要讓頁面爆掉。
+        // 失敗不算「已載入」：不 poison 快取，讓下一次呼叫可以重試（避免登入後
+        // 剛好碰到一次暫時性失敗就永遠卡住，需要整頁 refresh 才能恢復）。
         cache.data = null;
-        cache.loaded = true;
+        cache.loaded = false;
         throw error;
       })
       .finally(() => {
