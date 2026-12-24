@@ -145,6 +145,6 @@ export async function initiateGoogleLogin(opts?: { provider?: "google"; process?
   if (data?.success && data?.redirect_url) {
     window.location.href = data.redirect_url; // 直接跳轉到 allauth 的 Google 登入頁
   } else {
-    throw new Error(data?.message || "Failed to initiate Google login");
+    throw new Error("Google 登入初始化失敗");
   }
 }

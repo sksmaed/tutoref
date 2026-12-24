@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import TeachingPlanEditor, { TeachingPlanEditorRef } from '@/features/teaching-plan/TeachingPlanEditor';
 import { TeachingPlan } from '@/types/api';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { DURATION_MAP, DURATION_INVERSE_MAP } from '@/lib/constants';
 import { updateMineCacheAfterEdit } from '@/features/manage/cache';
 import Link from 'next/link';
@@ -91,10 +91,10 @@ export default function EditTeachingPlanPage() {
         setInReviewPipeline(!!data?.in_review_pipeline);
         setSlideAction('none');
         setSelectedSlideFile(null);
-      } catch (error: any) {
+      } catch (error) {
         toast({
           title: '❌ 載入失敗',
-          description: error?.message || '無法載入教案資料，請稍後再試。',
+          description: error instanceof ApiError ? error.message : '無法載入教案資料，請稍後再試。',
           variant: 'destructive',
         });
         router.replace('/plans/mine');
@@ -135,10 +135,10 @@ export default function EditTeachingPlanPage() {
         description: '教案內容已成功儲存。',
       });
       router.push('/plans/mine');
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: '❌ 更新失敗',
-        description: error?.message || '儲存時發生錯誤，請稍後再試。',
+        description: error instanceof ApiError ? error.message : '儲存時發生錯誤，請稍後再試。',
         variant: 'destructive',
       });
     } finally {

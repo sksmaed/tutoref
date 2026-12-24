@@ -22,7 +22,7 @@ export default function UploadDropzone({
   uploadingLabel = '正在上傳教案...',
 }: UploadDropzoneProps) {
   return (
-    <div className={`w-full sm:w-[576px] flex flex-col bg-white rounded-xl sm:rounded-lg px-6 sm:px-[100px] py-10 sm:py-20`}>
+    <div className={`w-full sm:w-[576px] flex flex-col bg-white rounded-xl sm:rounded-lg px-6 sm:px-[100px] py-10 sm:py-[clamp(24px,5dvh,64px)]`}>
       <FileUpload
         onFileUpload={onFileUpload}
         isUploading={isUploading}

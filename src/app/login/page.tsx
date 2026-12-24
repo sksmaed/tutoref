@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiError } from '@/lib/api';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import LoginSignupBoard from '@/features/auth/LoginSignupBoard';
@@ -46,24 +47,9 @@ const LoginPage: React.FC = () => {
       });
       const requestedNext = new URLSearchParams(window.location.search).get('next');
       router.push(requestedNext?.startsWith('/claim-invitation?token=') ? requestedNext : '/');
-    } catch (e: any) {
+    } catch (e) {
       setSubmitting(false);
-      const errorCode: string | undefined = e?.code;
-      let msg: string;
-
-      switch (errorCode) {
-        case 'auth:incorrect_password':
-          msg = '密碼錯誤，請重新輸入';
-          break;
-        case 'auth:email_not_registered':
-          msg = '此電子信箱尚未被註冊，\n請重新輸入！';
-          break;
-        default:
-          // 保留原始錯誤訊息，避免吃掉其他情況（ex. server error）
-          msg = e?.message || '登入失敗，請稍後再試';
-      }
-
-      setFailText(msg);
+      setFailText(e instanceof ApiError ? e.message : '登入失敗，請稍後再試。');
       setFailOpen(true);
     }
   };
@@ -83,36 +69,12 @@ const LoginPage: React.FC = () => {
         setForceTab('login');
       });
       setSignupOpen(true);
-    } catch (e: any) {
+    } catch (e) {
       setSubmitting(false);
 
-      // 先組一個預設訊息（可把多個 errors 串成多行）
-      let fallback =
-        (Array.isArray(e.errors) && e.errors.length
-          ? e.errors.map((er: any) => er?.extra_data?.message || er?.message).filter(Boolean).join('\n')
-          : e.message) || '註冊失敗，請確認資料是否正確';
-
-      // 預設按鈕文案與行為
-      let msg: string = fallback;
-      let confirmText: '我知道了' | '前往登入' = '我知道了';
-      let onConfirm: (() => void) | undefined = undefined;
-      console.log('signup error:', e);
-
-      switch (e.code) {
-        case 'auth:email_already_exists':
-          msg = '該信箱已被註冊，請重新登入！';
-          confirmText = '我知道了';
-          console.log('email_already_exists');
-          break;
-        default:
-          // 保持預設
-          break;
-      }
-
-      // ✅ 使用「註冊 Modal」，而不是 fail modal
-      setSignupText(msg);
-      setSignupConfirmText(confirmText);
-      setSignupOnConfirm(onConfirm);
+      setSignupText(e instanceof ApiError ? e.message : '註冊失敗，請確認資料是否正確。');
+      setSignupConfirmText('我知道了');
+      setSignupOnConfirm(undefined);
       setSignupOpen(true);
     }
   };
@@ -123,8 +85,8 @@ const LoginPage: React.FC = () => {
       const requestedNext = new URLSearchParams(window.location.search).get('next');
       if (requestedNext?.startsWith('/claim-invitation?token=')) sessionStorage.setItem('memberInvitationReturn', requestedNext);
       await initiateGoogleLogin();
-    } catch (e: any) {
-      setFailText(e.message || 'Google 登入初始化失敗');
+    } catch (e) {
+      setFailText(e instanceof ApiError ? e.message : 'Google 登入初始化失敗');
       setFailOpen(true);
     }
   };

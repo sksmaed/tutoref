@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { triggerHomeReset } from '@/lib/home-reset';
 import { isItemActive, resolveHref, visibleGroups } from './nav-config';
 import { useNavContext } from './useNavContext';
@@ -16,7 +16,10 @@ interface SidebarProps {
 /** 桌面側欄以緊湊間距完整顯示導覽；過矮視窗仍可捲動，帳號固定在底部。 */
 export default function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
   const pathname = usePathname();
+  const params = useSearchParams();
   const ctx = useNavContext();
+  const currentUpload = pathname === '/upload' && params?.get('entry') === 'family'
+    && ctx.capabilities.includes('plan.current_author');
   const groups = visibleGroups(ctx);
 
   return (
@@ -47,7 +50,7 @@ export default function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
             <ul className="space-y-1">
               {group.items.map((item) => {
                 const href = resolveHref(item, ctx);
-                const active = isItemActive(item, ctx, pathname);
+                const active = currentUpload ? item.key === 'current-upload' : isItemActive(item, ctx, pathname);
                 const Icon = item.icon;
                 return (
                   <li key={item.key}>
@@ -58,7 +61,7 @@ export default function Sidebar({ mobileOpen, onNavigate }: SidebarProps) {
                         onNavigate();
                       }}
                       aria-current={active ? 'page' : undefined}
-                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 font-['Noto_Sans_TC'] text-[15px] font-medium leading-6 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-900 md:min-h-[clamp(32px,5dvh,36px)] md:gap-2 md:px-2 md:py-[5px] md:text-[14px] md:leading-[21px] ${
+                      className={`flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 font-['Noto_Sans_TC'] text-[15px] font-medium leading-6 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-900 md:min-h-[clamp(30px,calc(7dvh-20px),36px)] md:gap-2 md:px-2 md:py-[4px] md:text-[14px] md:leading-[21px] ${
                         active ? 'bg-primary-100 text-primary-900' : 'text-black-900 hover:bg-black-100'
                       }`}
                     >

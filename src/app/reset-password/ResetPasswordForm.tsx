@@ -54,12 +54,12 @@ export default function ResetPasswordForm({ uidb64: uidFromProps, token: tokenFr
           setErrorMessage('');
         } else {
           setStatus('invalid');
-          setErrorMessage(result?.message || '重設連結無效或已失效，請重新申請重設密碼。');
+          setErrorMessage('重設連結無效或已失效，請重新申請重設密碼。');
         }
-      } catch (error: any) {
+      } catch {
         if (!cancelled) {
           setStatus('invalid');
-          setErrorMessage(error?.message || '重設連結無效或已失效，請重新申請重設密碼。');
+          setErrorMessage('重設連結無效或已失效，請重新申請重設密碼。');
         }
       }
     })();
@@ -95,9 +95,9 @@ export default function ResetPasswordForm({ uidb64: uidFromProps, token: tokenFr
         router.replace('/login');
         return;
       }
-      setErrorMessage(response?.message || '重設密碼時發生問題，請稍後再試。');
-    } catch (error: any) {
-      setErrorMessage(error?.message || '重設密碼時發生問題，請稍後再試。');
+      setErrorMessage('重設密碼時發生問題，請稍後再試。');
+    } catch {
+      setErrorMessage('重設密碼時發生問題，請稍後再試。');
     } finally {
       setSubmitting(false);
     }
