@@ -384,6 +384,9 @@ export interface FinalRecord {
 }
 
 export interface ResultRow {
+  round_no: number;
+  public_value: string | null;
+  corrections: {old:string; new?:string; reason:string; actor:string; at:string; locked_by?:string; locked_at?:string}[];
   /** 總驗才有：教案紙 / 投影片各自的判定。 */
   records?: Record<string, FinalRecord>;
   job_id: string;
