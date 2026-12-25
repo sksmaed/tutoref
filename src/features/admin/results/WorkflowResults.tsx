@@ -5,7 +5,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { StatusChip } from '@/features/review-shared/StatusChip';
 import { BTN, BTN_PRIMARY } from '@/lib/button-styles';
 import { TABLE, TABLE_WRAP, TD, TH, TR } from '@/lib/table-styles';
-import { confirmDecision, fetchJobReviews, fetchResults, lockDecision, setDecision, type JobReviewRow, type ResultRow } from '@/services/review';
+import { batchDecision, fetchJobReviews, fetchResults, type JobReviewRow, type ResultRow } from '@/services/review';
 import type { Round } from '@/features/review-shared/types';
 
 const BAND: Record<string, string> = { potential_excellent: '潛力優良', pass: '通過', discussion: '待討論', fail: '未通過' };
@@ -17,24 +17,17 @@ export function WorkflowResults({ termId, round, onChanged, onPublish }: { termI
   useEffect(() => { void reload(); }, [reload]);
   useEffect(() => { if (working || confirm) return; const timer = setInterval(() => void reload(), 10_000); return () => clearInterval(timer); }, [working, confirm, reload]);
   const unlocked = rows.filter(row => row.final_decision?.result_state !== 'locked');
-  const ready = unlocked.filter(row => row.final_decision && !row.final_decision.needs_reconfirmation);
+  const ready = selected.length ? unlocked.filter(row => selected.includes(row.job_id)) : unlocked;
   const allLocked = rows.length > 0 && rows.every(row => row.final_decision?.result_state === 'locked');
   const published = rows.length > 0 && rows.every(row => row.result_published);
-  async function apply(targets: ResultRow[], value: 'passed' | 'remedial') {
-    setWorking(true); setError(''); const failures: string[] = [];
+  async function apply(targets: ResultRow[], value?: 'passed' | 'remedial') {
+    setWorking(true); setError(''); setNotice('');
     try {
-      for (const row of targets) { try { await setDecision(row.job_id, value); } catch (err) { failures.push(`${row.tp_name}：${err instanceof Error ? err.message : '設定失敗'}`); } }
-      await reload(); await onChanged(); setSelected([]); setNotice(`已設定 ${targets.length - failures.length} 份為${value === 'passed' ? '通過' : '補驗'}，確認內容後再鎖定。`);
-      if (failures.length) setError(failures.join('；'));
-    } finally { setWorking(false); }
-  }
-  async function lock() {
-    setWorking(true); setError(''); const failures: string[] = [];
-    try {
-      for (const row of ready) { try { if (row.final_decision?.result_state !== "confirmed") await confirmDecision(row.job_id); await lockDecision(row.job_id); } catch (err) { failures.push(`${row.tp_name}：${err instanceof Error ? err.message : '鎖定失敗'}`); } }
-      await reload(); await onChanged(); setConfirm(false); setNotice(`已鎖定 ${ready.length - failures.length} 份結果；尚未公告前，撰寫者與家長看不到結果。`);
-      if (failures.length) setError(failures.join('；'));
-    } finally { setWorking(false); }
+      await batchDecision(targets.map(row => row.job_id), value);
+      await reload(); await onChanged(); setSelected([]);
+      setNotice(value ? `已設定 ${targets.length} 份結果，請確認後再鎖定。` : `已鎖定 ${targets.length} 份結果。`);
+    } catch (err) { setError(err instanceof Error ? err.message : '處理失敗'); }
+    finally { setConfirm(false); setWorking(false); }
   }
   async function showReviews(row: ResultRow) {
     setWorking(true);
@@ -49,7 +42,7 @@ export function WorkflowResults({ termId, round, onChanged, onPublish }: { termI
     <div className="flex flex-wrap items-center gap-3 text-[14px]"><span>{rows.length} 份・{rows.length - unlocked.length} 份已鎖定</span><span className="flex-1" /><button className={BTN_PRIMARY} disabled={working || !ready.length} onClick={() => setConfirm(true)}>確認並鎖定結果（{ready.length}）</button></div>
     {unlocked.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary-300 bg-primary-100 p-3 text-[14px]"><span>已選 {selected.length} 份</span><select aria-label="批量最終結果" value={decision} onChange={event => setValue(event.target.value as typeof decision)} className="ml-auto rounded-lg border border-black-200 bg-white px-3 py-2"><option value="passed">通過</option><option value="remedial">補驗</option></select><button className={BTN_PRIMARY} disabled={working || !selected.length} onClick={() => void apply(rows.filter(row => selected.includes(row.job_id)), decision)}>套用</button></div>}
     <div className={TABLE_WRAP}><table className={`${TABLE} text-[15px]`}><thead><tr><th className={TH}><input type="checkbox" aria-label="選取全部未鎖定結果" checked={unlocked.length > 0 && unlocked.every(row => selected.includes(row.job_id))} disabled={working || !unlocked.length} onChange={event => setSelected(event.target.checked ? unlocked.map(row => row.job_id) : [])} /></th>{['教案', '驗收者結果', ...(round === 'initial' ? ['平均加權分數', '系統篩選'] : []), '最終結果'].map(text => <th key={text} className={TH}>{text}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.job_id} className={`${TR} ${row.final_decision?.needs_reconfirmation ? 'bg-status-alert-bg' : ''}`}><td className={TD}><input type="checkbox" aria-label={`選取 ${row.tp_name}`} checked={selected.includes(row.job_id)} disabled={working || row.final_decision?.result_state === 'locked'} onChange={event => setSelected(event.target.checked ? [...selected, row.job_id] : selected.filter(id => id !== row.job_id))} /></td><td className={TD}><p className="font-medium">{row.tp_name}</p><p className="text-[12px] text-black-500">{row.family}家</p><button className="mt-2 text-[13px] text-primary-900 underline" disabled={working} onClick={() => void showReviews(row)}>查看驗收內容</button></td><td className={TD}>{round === 'initial' ? Object.entries(row.scores).map(([slot, score]) => <p key={slot}>驗收者 {slot}：{score}</p>) : Object.entries(row.records ?? {}).map(([slot, record]) => <p key={slot} className="text-[14px] leading-7">驗收者 {slot}・教案紙{record.sheet_result === 'passed' ? '通過' : '未通過'}／投影片{record.slide_result === 'passed' ? '通過' : '未通過'}</p>)}</td>{round === 'initial' && <><td className={TD}>{row.average === null ? '—' : Number(row.average).toFixed(1)}</td><td className={TD}>{BAND[row.band ?? ''] ?? '—'}</td></>}<td className={TD}><select aria-label={`${row.tp_name} 最終結果`} disabled={working || row.final_decision?.result_state === 'locked'} value={row.final_decision?.decision ?? ''} className="rounded-lg border border-black-200 bg-white px-3 py-2 text-[14px]" onChange={event => { if (event.target.value) void apply([row], event.target.value as 'passed' | 'remedial'); }}><option value="">未設定</option><option value="passed">通過</option><option value="remedial">補驗</option></select><div className="mt-2">{row.final_decision?.needs_reconfirmation ? <><button className="mr-2 text-primary-900 underline" disabled={working} onClick={() => void apply([row], row.final_decision!.decision as "passed" | "remedial")}>重新確認目前結果</button><StatusChip status="需重新確認" tone="alert" /><p className="mt-1 text-[12px] text-status-alert">驗收者已更新內容，請查看後重新選一次結果。</p></> : row.final_decision?.result_state === 'locked' ? <StatusChip status="已鎖定" tone="done" /> : row.final_decision ? <StatusChip status="待鎖定" tone="active" /> : null}</div></td></tr>)}</tbody></table></div>
-    <Dialog open={confirm} title={`確認並鎖定 ${ready.length} 份結果？`} onClose={() => setConfirm(false)} busy={working} footer={<><button className={BTN} disabled={working} onClick={() => setConfirm(false)}>返回檢查</button><button className={BTN_PRIMARY} disabled={working} onClick={() => void lock()}>確認並鎖定結果</button></>}><p className="rounded-lg bg-status-alert-bg p-3 text-[15px] text-status-alert">鎖定後組長與驗收者都不能再修改。鎖定不等於公開，仍須發布結果公告。</p><ul className="mt-4 space-y-2 text-[14px]">{ready.map(row => <li key={row.job_id}>{row.tp_name}：{row.final_decision?.decision === 'passed' ? '通過' : '補驗'}</li>)}</ul></Dialog>
+    <Dialog open={confirm} title={`確認並鎖定 ${ready.length} 份結果？`} onClose={() => setConfirm(false)} busy={working} footer={<><button className={BTN} disabled={working} onClick={() => setConfirm(false)}>返回檢查</button><button className={BTN_PRIMARY} disabled={working} onClick={() => void apply(ready)}>確認並鎖定結果</button></>}><p className="rounded-lg bg-status-alert-bg p-3 text-[15px] text-status-alert">鎖定後組長與驗收者都不能再修改。鎖定不等於公開，仍須發布結果公告。</p><ul className="mt-4 space-y-2 text-[14px]">{ready.map(row => <li key={row.job_id}>{row.tp_name}：{!row.final_decision ? '未設定' : row.final_decision.decision === 'passed' ? '通過' : '補驗'}</li>)}</ul></Dialog>
     <Dialog open={reviews !== null} title={`驗收內容：${reviewTitle}`} onClose={() => setReviews(null)} size="lg"><div className="space-y-4">{reviews?.map(item => <section key={item.slot_label} className="rounded-lg border border-black-200 p-4 text-[14px] leading-7"><h3 className="mb-2 text-[15px] font-semibold">驗收者 {item.slot_label}・{item.reviewer_name}</h3>{item.score && <p>加權分數：{item.score}・{BAND[item.band ?? '']}</p>}{item.checked_items.map((check, index) => <p key={index}>{check.category}：{check.label}（−{check.deduction_value}）{check.reason ? `・${check.reason}` : ''}</p>)}{item.record && <p>教案紙：{item.record.sheet_result === 'passed' ? '通過' : '未通過'} {item.record.sheet_failed_reason}<br />投影片：{item.record.slide_result === 'passed' ? '通過' : '未通過'} {item.record.slide_failed_reason}</p>}{Object.entries(item.category_notes ?? {}).map(([category, note]) => <p key={category}>{category}: {note}</p>)}{item.record?.overall_comment && <p className="mt-2 whitespace-pre-wrap">{item.record.overall_comment}</p>}{item.overall_comment && <p className="mt-2 whitespace-pre-wrap">整體評語：{item.overall_comment}</p>}{item.private_note && <p className="mt-2 whitespace-pre-wrap rounded bg-black-100 p-2">內部備註（僅教案組）：{item.private_note}</p>}</section>)}</div></Dialog>
   </div>;
 }

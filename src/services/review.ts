@@ -805,3 +805,8 @@ export async function fetchJobReviews(jobId: string): Promise<JobReviewRow[]> {
   const response = await api.get<JobReviewRow[]>(`/review/jobs/${jobId}/reviews`);
   return Array.isArray(response.data) ? response.data : [];
 }
+
+export async function batchDecision(job_ids: string[], decision?: 'passed' | 'remedial') {
+  const { data } = await api.post<{ failures: string[] }>('/review/results/batch', { job_ids, decision });
+  if (data.failures.length) throw new Error('整批未變更。' + data.failures.join('；'));
+}
