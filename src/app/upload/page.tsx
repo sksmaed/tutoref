@@ -2,11 +2,12 @@
 
 import { Button } from '@/components/ui/Button';
 import { ConfirmModal } from '@/components/ui/ConfirmModal';
+import { Dialog } from '@/components/ui/Dialog';
+import { BTN, BTN_DANGER } from '@/lib/button-styles';
 import { Modal } from '@/components/ui/Modal';
 import TeachingPlanEditor from '@/features/teaching-plan/TeachingPlanEditor';
 import TeachingPlanPreview from '@/features/teaching-plan/TeachingPlanPreview';
 import UploadDropzone from '@/features/upload/UploadDropzone';
-import { UploadModeModal } from '@/features/upload/UploadModeModal';
 import { useUploadFlow } from '@/features/upload/useUploadFlow';
 
 /**
@@ -15,6 +16,10 @@ import { useUploadFlow } from '@/features/upload/useUploadFlow';
  */
 const UploadPage = () => {
   const {
+    discardOpen,
+    discardError,
+    setDiscardOpen,
+    discardUpload,
     isUploading,
     uploadedFile,
     showPreview,
@@ -28,7 +33,6 @@ const UploadPage = () => {
     handleSheetReupload,
     uploadMode,
     fileLocked,
-    uploadModeModalOpen,
     currentTerm,
     currentTermLoading,
     currentTermError,
@@ -38,8 +42,6 @@ const UploadPage = () => {
     showSlideUpload,
     editorRef,
     handleFileUpload,
-    handleSelectUploadMode,
-    handleCancelUploadMode,
     handleSubmit,
     handleEditorSave,
     handleValidationChange,
@@ -52,12 +54,13 @@ const UploadPage = () => {
   } = useUploadFlow();
 
   return (
-    <div className="w-full h-full bg-black-100 flex flex-col items-center pt-8 sm:pt-[60px] px-4 sm:px-0">
-      <h1 className="text-[28px] sm:text-[40px] leading-normal font-bold text-black-900 mb-6 sm:mb-10">
+    <div className="w-full h-full bg-black-100 flex flex-col items-center pt-8 sm:pt-[clamp(12px,5dvh,60px)] px-4 sm:px-0">
+      <h1 className="text-[28px] sm:text-[32px] leading-normal font-bold text-black-900 mb-5">
         {isReplacingSheet ? '重新上傳教案紙' : isEditingExisting ? '編輯教案' : '上傳教案'}
       </h1>
 
-      {!isReplacingSheet && uploadMode && (
+      {currentTermError && <p role="alert" className="mb-4 text-status-alert">無法確認本期期別，請重新整理後再試。</p>}
+      {!isReplacingSheet && !currentTermLoading && !currentTermError && uploadMode && (
         <div className="mb-6 rounded-full bg-primary-100 px-5 py-2 text-sm font-semibold text-primary-900">
           {uploadMode === 'current'
             ? `本期教案${currentTerm ? `・${currentTerm.label}` : ''}`
@@ -72,7 +75,7 @@ const UploadPage = () => {
           isUploading={isUploading}
           onFileUpload={handleFileUpload}
           onSubmit={handleSubmit}
-          submitLabel={isReplacingSheet ? '開始解析' : '確認上傳'}
+          submitLabel="開始解析"
           uploadingLabel={isReplacingSheet ? '正在處理教案紙...' : '正在上傳教案...'}
         />
       ) : showPreview ? (
@@ -98,7 +101,7 @@ const UploadPage = () => {
             <Button
               variant="small"
               onClick={handlePreviewConfirm}
-              disabled={isUploading}
+              disabled={isUploading || currentTermLoading || !!currentTermError}
               className="text-base leading-normal bg-primary-900 text-white font-bold"
             >
               {isReplacingSheet ? '確認替換' : isEditingExisting ? '完成編輯' : '確認上傳'}
@@ -150,6 +153,19 @@ const UploadPage = () => {
         </>
       )}
 
+      {uploadedFile && !isEditingExisting && !completion && (
+        <button type="button" disabled={isUploading} className={`${BTN_DANGER} mt-4`} onClick={() => setDiscardOpen(true)}>放棄上傳</button>
+      )}
+      <Dialog open={discardOpen} size="sm" title="確定放棄上傳？" busy={isUploading}
+        onClose={() => setDiscardOpen(false)}
+        footer={<>
+          <button className={BTN} disabled={isUploading} onClick={() => setDiscardOpen(false)}>繼續上傳</button>
+          <button className={BTN_DANGER} disabled={isUploading} onClick={() => void discardUpload()}>{isUploading ? '清除中…' : '確認放棄'}</button>
+        </>}>
+        <p>這次的暫存檔與修改將會清除。原有教案會保留。</p>
+        {discardError && <p role="alert" className="mt-3 text-status-alert">{discardError}</p>}
+      </Dialog>
+
       {/* 取消編輯確認對話框 */}
       <ConfirmModal
         open={showCancelConfirm}
@@ -170,14 +186,6 @@ const UploadPage = () => {
         onClose={() => setShowErrorModal(false)}
       />
 
-      <UploadModeModal
-        open={uploadModeModalOpen}
-        currentTerm={currentTerm}
-        loadingCurrentTerm={currentTermLoading}
-        currentTermError={currentTermError}
-        onSelect={handleSelectUploadMode}
-        onCancel={handleCancelUploadMode}
-      />
       <Modal open={!!completion} description={completion?.message ?? ''} confirmText="我知道了" onClose={finishUpload} />
     </div>
   );

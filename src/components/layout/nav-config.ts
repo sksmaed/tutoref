@@ -11,6 +11,7 @@ import {
   List,
   Search,
   Users,
+  UploadCloud,
 } from 'lucide-react';
 import type { Capability } from '@/features/review-shared/types';
 
@@ -90,6 +91,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: '教案驗收',
     visible: (ctx) => ctx.authenticated && has(ctx, 'review.access'),
     items: [
+      {
+        key: 'current-upload',
+        label: '上傳本期教案',
+        icon: UploadCloud,
+        href: '/upload?entry=family',
+        visible: (ctx) => has(ctx, 'plan.current_author'),
+      },
       {
         key: 'review-family',
         label: '家內教案',

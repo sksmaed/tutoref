@@ -22,7 +22,7 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
   const [rows, setRows] = useState<SelectedPreview[]>([]);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState('');
-  const [rules, setRules] = useState({ parent: 'parent', writer: 'writer', reviewer: 'reviewer' });
+  const [rules, setRules] = useState({ parent: 'parent', writer: 'writer', reviewer: 'reviewer', assistant: 'reviewer' });
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -41,9 +41,11 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
   }
   function applyRules(row: PreviewRow): SelectedPreview {
     const mapped = new Set<string>();
-    if (row.duty.includes('家長')) mapped.add(rules.parent);
-    if (/舊生|新生/.test(row.duty)) mapped.add(rules.writer);
-    if (row.duty.includes('老骨頭')) mapped.add(rules.reviewer);
+    const duty = row.duty.replace(/\s/g, '');
+    if (duty.includes('家長')) mapped.add(rules.parent);
+    if (/舊生|新生/.test(duty)) mapped.add(rules.writer);
+    if (duty.includes('老骨頭')) mapped.add(rules.reviewer);
+    if (duty.includes('老師助理')) mapped.add(rules.assistant);
     const roles = [...mapped];
     return { ...row, roles, selected: roles.length > 0 && !!row.name.trim() && validEmail(row.email) };
   }
@@ -62,7 +64,7 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
     {preview && <button type="button" className={BTN} disabled={busy} onClick={() => { setPreview(null); setRows([]); }}>返回選擇檔案</button>}
     {mode === 'single' || preview ? <button type="button" className={`${BTN_PRIMARY} ${!preview ? 'w-full justify-center' : ''}`} disabled={busy || !(mode === 'single' ? singleValid : selectedValid)} onClick={() => void submit()}>{working ? '處理中，請稍候…' : member ? '儲存' : preview ? `確認匯入並寄送授權信（${selected.length} 筆）` : '送出並寄送授權信'}</button> : <button type="button" className={`${BTN_PRIMARY} w-full justify-center`} disabled={busy || !file} onClick={() => void loadPreview()}>{parsing ? '解析中…' : '預覽名單'}</button>}
   </>}>
-    <div className={`${preview ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-4 [&>p]:shrink-0' : 'space-y-6'} font-['Noto_Sans_TC'] text-[14px]`}>
+    <div className={`${preview ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-4 [&>p]:shrink-0' : mode === 'batch' ? 'space-y-3' : 'space-y-6'} font-['Noto_Sans_TC'] text-[14px]`}>
       {!member && !preview && <div className="flex rounded-lg bg-black-100" role="tablist" aria-label="新增方式">
         {[['single', '個別新增'], ['batch', '批量匯入']].map(([key, label]) => <button type="button" key={key} role="tab" aria-selected={mode === key} disabled={busy} onClick={() => setMode(key as 'single' | 'batch')} className={`flex-1 rounded-lg px-4 py-2 ${mode === key ? 'bg-primary-900 text-white' : 'text-black-700'}`}>{label}</button>)}
       </div>}
@@ -73,17 +75,19 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
         {!member && <p className="text-[12px] leading-5 text-black-500">授權信會寄到此信箱。成員登入並確認欲綁定的系統帳號後，才會啟用本期角色。</p>}
       </> : !preview ? <>
         <input ref={inputRef} type="file" accept=".xlsx" className="sr-only" aria-label="上傳通訊錄" disabled={busy} onChange={(event) => chooseFile(event.target.files?.[0] ?? null)} />
-        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!busy) chooseFile(event.dataTransfer.files[0] ?? null); }} className="flex min-h-44 w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-primary-300 bg-primary-100 px-6 py-8 text-primary-900 focus-visible:outline-2 focus-visible:outline-primary-900">
+        <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!busy) chooseFile(event.dataTransfer.files[0] ?? null); }} className="flex min-h-28 w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-primary-300 bg-primary-100 px-6 py-3 text-primary-900 focus-visible:outline-2 focus-visible:outline-primary-900">
           {file ? <FileText size={28} aria-hidden /> : <UploadCloud size={28} aria-hidden />}<span className="break-all">{file ? file.name : '點擊新增／拖曳通訊錄到此區塊'}</span><span className="text-[12px]">僅限 .xlsx，最大 10 MB</span>
         </button>
-        <fieldset className="space-y-2"><legend className="mb-2 font-semibold">匯入時的預設角色</legend>{([['parent', '家長'], ['writer', '舊生／新生'], ['reviewer', '老骨頭']] as const).map(([key, label]) => <label key={key} className="flex items-center justify-between gap-4"><span>{label}</span><select aria-label={`${label}的預設角色`} className={`${MEMBER_INPUT} max-w-40`} value={rules[key]} disabled={busy} onChange={(event) => setRules({ ...rules, [key]: event.target.value })}>{ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>)}</fieldset>
-        <p className="text-[12px] leading-5 text-black-500">只讀取新武、初來、霧鹿、利稻、加拿五個分頁；家別取自分頁名稱。本期及其他資料由系統管理。</p>
+        <fieldset className="space-y-2"><legend className="mb-2 font-semibold">匯入時的預設角色</legend>{([['parent', '家長'], ['writer', '舊生／新生'], ['reviewer', '老骨頭'], ['assistant', '老師助理']] as const).map(([key, label]) => <label key={key} className="flex items-center justify-between gap-4"><span>{label}</span><select aria-label={`${label}的預設角色`} className={`${MEMBER_INPUT} max-w-40`} value={rules[key]} disabled={busy} onChange={(event) => setRules({ ...rules, [key]: event.target.value })}>{ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}</select></label>)}</fieldset>
+        <p className="text-[12px] leading-5 text-black-500">依新武、初來、霧鹿、利稻、加拿五個分頁辨識家別。</p>
       </> : <>
         {preview.missing_sheets.length > 0 && <p className="rounded-lg bg-primary-100 p-3">未找到分頁：{preview.missing_sheets.join('、')}。</p>}
         <div className="shrink-0 space-y-1">
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px] leading-6"><span>共 <strong className="font-semibold">{rows.length}</strong> 筆名單</span><span className="text-primary-900">已選 <strong className="font-semibold">{selected.length}</strong> 筆</span><span className="text-[13px] text-black-500">未選取的 {rows.length - selected.length} 筆不會匯入</span></p>
           <p className="text-[13px] leading-5 text-black-700">可直接編輯姓名、信箱與角色；相同信箱的跨家角色會合併寄送一封授權信。</p>
         </div>
+        {rows.some(row => row.duty.replace(/\s/g, '').includes('老師助理')) &&
+          <p className="text-[13px] text-black-700">老師助理若免驗收，請按「免驗收」。其他角色會保留，沒有其他角色的該筆名單會略過，不寄授權信。</p>}
         <RosterPreviewTable rows={rows} onChange={setRows} disabled={busy} families={preview.families} />
         {!selectedValid && <p className="rounded-md bg-status-alert-bg px-3 py-2 text-[13px] leading-5 text-status-alert">請確認已選名單都有姓名、有效信箱與至少一個角色。其他團內職務需自行指定角色後勾選。</p>}
       </>}
