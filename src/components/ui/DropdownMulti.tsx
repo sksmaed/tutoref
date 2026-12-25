@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { twMerge } from 'tailwind-merge';
 
 export type Option = { value: string; label: string };
 
@@ -14,6 +15,7 @@ type Props = {
   panelHeight?: number;
   triggerWidth?: number | string;
   triggerHeight?: number;
+  triggerClassName?: string;
 };
 
 export default function DropdownMulti({
@@ -25,6 +27,7 @@ export default function DropdownMulti({
   panelHeight = 256,
   triggerWidth = 152,
   triggerHeight = 40,
+  triggerClassName,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [temp, setTemp] = useState<Set<string>>(new Set(value));
@@ -76,14 +79,14 @@ export default function DropdownMulti({
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
-        className="
+        className={twMerge(`
           inline-flex items-center justify-between
           rounded-lg px-4 pr-3
           bg-white shadow-[2px_2px_10px_0px_rgba(0,0,0,0.1)]
           text-[16px] font-normal font-['Noto_Sans_TC'] text-black-900
           flex-none
           cursor-pointer
-        "
+        `, triggerClassName)}
         style={{ width: triggerWidth, height: triggerHeight }}
         aria-haspopup="listbox"
         aria-expanded={open}

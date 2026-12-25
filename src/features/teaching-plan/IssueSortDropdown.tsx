@@ -15,9 +15,10 @@ type IssueSortOption = typeof ISSUE_SORT_OPTIONS[number];
 type IssueSortDropdownProps = {
   value: IssueSortOption['value'];
   onChange: (value: IssueSortOption['value']) => void;
+  width?: number;
 };
 
-export default function IssueSortDropdown({ value, onChange }: IssueSortDropdownProps) {
+export default function IssueSortDropdown({ value, onChange, width = 140 }: IssueSortDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const active = useMemo(
@@ -47,7 +48,7 @@ export default function IssueSortDropdown({ value, onChange }: IssueSortDropdown
   };
 
   return (
-    <div ref={containerRef} className="relative" style={{ width: 140 }}>
+    <div ref={containerRef} className="relative" style={{ width }}>
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}

@@ -7,6 +7,8 @@ export type UUID = string;
 export interface UserResp {
   id: UUID;
   email: string;
+  /** 姓名（User.name）。first_name / last_name 後端固定回空字串，之後會移除。 */
+  name?: string;
   first_name?: string;
   last_name?: string;
 }
@@ -74,6 +76,12 @@ export async function register(payload: { email: string; password1: string; pass
   return data;
 }
 
+/** 修改自己的姓名；去頭尾空白後須 1–255 字，錯誤碼 auth:invalid_name。 */
+export async function updateMe(payload: { name: string }): Promise<UserResp> {
+  const { data } = await api.patch<UserResp>("/auth/me", payload);
+  return data;
+}
+
 export async function logout(): Promise<void> {
   // 你後端目前沒有 /auth/logout/；如果補上就能呼叫這一支
   await api.post("/auth/logout/");
@@ -137,6 +145,6 @@ export async function initiateGoogleLogin(opts?: { provider?: "google"; process?
   if (data?.success && data?.redirect_url) {
     window.location.href = data.redirect_url; // 直接跳轉到 allauth 的 Google 登入頁
   } else {
-    throw new Error(data?.message || "Failed to initiate Google login");
+    throw new Error("Google 登入初始化失敗");
   }
 }

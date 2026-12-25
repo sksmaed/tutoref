@@ -30,6 +30,8 @@ export default function SearchResults({
     onlyGood,
     setOnlyGood,
     searching,
+    searchError,
+    retrySearch,
     page,
     setPage,
     total,
@@ -50,7 +52,7 @@ export default function SearchResults({
 
   return (
     <>
-      <section className="mt-10 mx-auto w-full max-w-[976px] px-4 sm:px-6 lg:px-0">
+      <section className="mt-12 w-full" aria-label="檢索結果">
         <ResultsToolbar
           searching={searching}
           total={total}
@@ -60,6 +62,9 @@ export default function SearchResults({
           onSortChange={setSort}
         />
 
+        {searchError ? <div role="alert" className="mt-5 flex items-center justify-center gap-4 rounded-lg bg-white px-5 py-10 text-[14px] text-black-700">
+          {searchError}<button type="button" onClick={retrySearch} className="cursor-pointer rounded-lg border border-primary-900 px-3 py-2 text-primary-900 hover:bg-primary-100">重試</button>
+        </div> : <>
         <ResultsTable
           searching={searching}
           pageRows={pageRows}
@@ -87,6 +92,7 @@ export default function SearchResults({
           total={total}
           displayTotalPages={displayTotalPages}
         />
+        </>}
       </section>
 
       <TeachingPlanDetailModal

@@ -35,8 +35,8 @@ export default function AdminLoginPage() {
 
       // 導向管理後台
       router.push('/admin/dashboard');
-    } catch (err) {
-      setError((err as Error).message);
+    } catch {
+      setError('登入失敗，請確認帳號與密碼後再試。');
     } finally {
       setLoading(false);
     }
