@@ -10,7 +10,7 @@ import { automaticAssignments, fetchReviewerPool, type ReviewerPerson } from '@/
 import type { Round } from '@/features/review-shared/types';
 
 type Picks = Record<string, string[]>;
-export function WorkflowAssignments({ termId, round, published, progressOnly = false, onChanged, onPublish }: { termId: string; round: Round; published: boolean; progressOnly?: boolean; onChanged: () => Promise<void>; onPublish: () => void }) {
+export function WorkflowAssignments({ number=1, termId, round, published, progressOnly = false, onChanged, onPublish }: { number?:number; termId: string; round: Round; published: boolean; progressOnly?: boolean; onChanged: () => Promise<void>; onPublish: () => void }) {
   const [jobs, setJobs] = useState<ReviewJobRow[]>([]), [people, setPeople] = useState<ReviewerPerson[]>([]), [picks, setPicks] = useState<Picks>({});
   const [loading, setLoading] = useState(true), [editing, setEditing] = useState(false), [view, setView] = useState<'plan' | 'reviewer'>('plan');
   const [working, setWorking] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [count, setCount] = useState(2);
@@ -18,10 +18,10 @@ export function WorkflowAssignments({ termId, round, published, progressOnly = f
   const [confirm, setConfirm] = useState(false);
   const reload = useCallback(async () => {
     setLoading(true);
-    try { const [rows, reviewers] = await Promise.all([fetchAllJobs(termId, round), fetchReviewerPool(termId)]); setJobs(rows); setPeople(reviewers); setPicks(Object.fromEntries(rows.map(job => [job.id, job.assignments.map(item => item.reviewer_id)]))); setError(''); }
+    try { const [rows, reviewers] = await Promise.all([fetchAllJobs(termId, round), fetchReviewerPool(termId)]); setJobs(rows.filter(row=>row.round_no===number)); setPeople(reviewers); setPicks(Object.fromEntries(rows.map(job => [job.id, job.assignments.map(item => item.reviewer_id)]))); setError(''); }
     catch (err) { setError(err instanceof Error ? err.message : '無法載入分配清單'); }
     finally { setLoading(false); }
-  }, [termId, round]);
+  }, [termId, round, number]);
   useEffect(() => { void reload(); }, [reload]);
   const peopleById = new Map(people.map(person => [person.user_id, person]));
   const changes = useMemo(() => jobs.filter(job => JSON.stringify([...job.assignments.map(item => item.reviewer_id)].sort()) !== JSON.stringify([...(picks[job.id] ?? [])].sort())), [jobs, picks]);
@@ -55,7 +55,7 @@ export function WorkflowAssignments({ termId, round, published, progressOnly = f
   }
   async function automatic(mode: 'fill' | 'balance' | 'reuse') {
     setWorking(true); setError('');
-    try { await persist(); const result = await automaticAssignments(termId, round, mode, count); await reload(); await onChanged(); setEditing(false); setNotice(result.unfilled.length ? `已分配；${result.unfilled.map(item => `${item.name} 只能分配 ${item.assigned}/${item.requested} 人`).join('、')}，請手動確認。` : '已更新自動分配，手動調整的教案保持原樣。'); }
+    try { await persist(); const result = await automaticAssignments(termId, round, mode, count, number); await reload(); await onChanged(); setEditing(false); setNotice(result.unfilled.length ? `已分配；${result.unfilled.map(item => `${item.name} 只能分配 ${item.assigned}/${item.requested} 人`).join('、')}，請手動確認。` : '已更新自動分配，手動調整的教案保持原樣。'); }
     catch (err) { setError(err instanceof Error ? err.message : '自動分配失敗'); }
     finally { setWorking(false); }
   }

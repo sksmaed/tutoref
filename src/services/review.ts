@@ -3,6 +3,7 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  pending_round?: number | null;
   plan_id: string;
   tp_name: string;
   writer_names: string[];
@@ -54,6 +55,7 @@ export interface MissingItem {
 }
 
 export interface FamilySubmissionPayload {
+  round_no?: number;
   term_id: string;
   family_id: string;
   stage: Round;
@@ -385,6 +387,7 @@ export interface FinalRecord {
 }
 
 export interface ResultRow {
+  can_open: boolean;
   recipients: string[];
   round_no: number;
   public_value: string | null;
@@ -818,4 +821,12 @@ export async function batchDecision(job_ids: string[], decision?: 'passed' | 're
 
 export async function publishCorrection(row: ResultRow, key: string) {
   await api.post(`/review/jobs/${row.job_id}/correction`, { locked_at: row.final_decision?.locked_at }, { headers: {'Idempotency-Key': key} });
+}
+
+export interface RemedialItem { id:string; tp_name:string; round_no:number; assigned:boolean; state:string }
+export async function remedialRounds(term_id:string) {
+  return (await api.get<RemedialItem[]>('/review/remedial-rounds',{params:{term_id}})).data;
+}
+export async function openRemedial(id:string) {
+  await api.post(`/review/jobs/${id}/remedial`,{});
 }

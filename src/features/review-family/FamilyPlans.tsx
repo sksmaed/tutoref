@@ -34,6 +34,7 @@ export default function FamilyPlans() {
   const [query, setQuery] = useState(''), [category, setCategory] = useState(''), [writer, setWriter] = useState(''), [group, setGroup] = useState('all');
   const [confirm, setConfirm] = useState(false), [revision, setRevision] = useState<FamilyPlan | null>(null);
   const [detail, setDetail] = useState<TeachingPlanDetail | null>(null);
+  const remedialKey=useRef<Record<string,string>>({});
   const key = useRef<string | null>(null);
   const termId = context?.current_term?.id;
   const finalOpen = round !== 'final' || !!context?.stage_state?.initial.result_published;
@@ -81,6 +82,7 @@ export default function FamilyPlans() {
     <PageHead title="家內教案" subtitle={`${context?.current_term?.label ?? ''}・${family?.family_name ?? ''}家`} actions={canWrite ? <Link className={BTN_PRIMARY} href={`/upload?entry=family&familyId=${familyId}`}>上傳教案</Link> : undefined} />
     {families.length > 1 && <label className="flex items-center gap-3 text-[14px]">查看家別<select className={INPUT} aria-label="查看家別" value={familyId} onChange={event => setChosen(event.target.value)} disabled={working}>{families.map(item => <option key={item.family_id} value={item.family_id}>{item.family_name}</option>)}</select></label>}
     <RoundTabs />
+    {round==="initial" && plans.filter(p=>p.pending_round).map(p=><section key={p.plan_id} className="flex flex-wrap items-center gap-4 rounded-lg border border-primary-300 bg-primary-100 p-4"><strong>第 {p.pending_round} 輪補驗・{p.tp_name}</strong><span>不設截止時間</span>{p.is_own && canWrite && <button className={BTN} onClick={()=>setRevision(p)}>更新修改版</button>}{parent && <button className={BTN_PRIMARY} disabled={working} onClick={async()=>{if(!termId || !familyId || !window.confirm("確認以最新教案送出補驗？送出後無法撤回。")) return; setWorking(true); try{await submitFamilyRound({term_id:termId,family_id:familyId,stage:round,round_no:p.pending_round!,plan_ids:[p.plan_id],missing:[]},remedialKey.current[p.plan_id]??=crypto.randomUUID());delete remedialKey.current[p.plan_id];await reload();setNotice("補驗已送件");}catch(e){setError(e instanceof Error?e.message:"送件失敗");}finally{setWorking(false);}}}>送出補驗</button>}</section>)} 
     {notice && <p role="status" className="rounded-lg bg-status-done-bg p-3 text-[14px] text-status-done">{notice}</p>}
     {error && <p role="alert" className="rounded-lg bg-status-alert-bg p-3 text-status-alert">{error}<button className="ml-3 underline" onClick={() => void reload()}>重新載入</button></p>}
     {uploadLocked && <p className="rounded-lg bg-black-100 p-3 text-[14px] text-black-700">教案組已鎖定加入本輪驗收教案的檔案上傳，文字資訊仍可修改；不參與驗收的教案不受影響。</p>}
