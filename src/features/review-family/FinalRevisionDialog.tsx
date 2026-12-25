@@ -22,14 +22,14 @@ export function FinalRevisionDialog({ planId, title, termId, locked, onClose, on
     let active = true;
     setLoading(true); setLoadFailed(false);
     Promise.all([getFinalRevision(planId), fetchAuthorJobs(termId, 'initial').then(async jobs => {
-      const job = jobs.find(item => item.plan_id === planId && item.result_published);
+      const job = jobs.sort((a,b)=>b.round_no-a.round_no).find(item => item.plan_id === planId && item.result_published);
       return job ? fetchFeedbackItems(job.id) : [];
     })]).then(([value, items]) => { if (active) { setRevision(value ?? EMPTY); setFeedback(items); setError(''); } }).catch(err => { if (active) { setLoadFailed(true); setError(err instanceof Error ? err.message : '無法載入修改版'); } }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [planId, termId, attempt]);
   async function respond(id: string, status: FeedbackStatus, body: string) {
     setWorking(true); setError('');
-    try { await updateFeedbackStatus(id, status, body); const jobs = await fetchAuthorJobs(termId, 'initial'); const job = jobs.find(item => item.plan_id === planId); if (job) setFeedback(await fetchFeedbackItems(job.id)); }
+    try { await updateFeedbackStatus(id, status, body); const jobs = await fetchAuthorJobs(termId, 'initial'); const job = jobs.sort((a,b)=>b.round_no-a.round_no).find(item => item.plan_id === planId); if (job) setFeedback(await fetchFeedbackItems(job.id)); }
     catch (err) { setError(err instanceof Error ? err.message : '回饋更新失敗'); throw err; }
     finally { setWorking(false); }
   }

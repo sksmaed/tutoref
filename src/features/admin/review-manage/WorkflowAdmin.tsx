@@ -1,5 +1,6 @@
 'use client';
 
+import { PeriodSchedule } from "./PeriodSchedule";
 import { RemedialPanel } from "./RemedialPanel";
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -52,6 +53,7 @@ export default function WorkflowAdmin() {
   const allowed = (value: WorkflowStep) => !!progress?.open && (value === 'submit' || value === 'assign' && progress.jobs > 0 || value === 'progress' && progress.assignment_published || value === 'results' && progress.all_reviews_done);
   const why = (value: WorkflowStep) => !progress?.open ? '初驗結果公告後才開放總驗' : value === 'assign' ? '至少一家送出後才能分配' : value === 'progress' ? '發布驗收任務後開始' : '全部驗收完成後才能設定結果';
   return <div className="space-y-5 font-['Noto_Sans_TC']"><PageHead title="本期驗收管理" subtitle={`${context?.current_term?.label ?? ''}・管理送件、分配、驗收與結果公告`} />
+    {termId && can("schedule.manage") && <PeriodSchedule key={termId} termId={termId} reload={reloadContext}/>}
     <div className="flex border-b border-black-200">{([{ key: 'overview', label: '總覽' }, { key: 'initial', label: '初驗' }, { key: 'final', label: '總驗' }] as const).map(item => <button type="button" key={item.key} className={`border-b-2 px-6 py-3 text-[15px] font-medium ${tab === item.key ? 'border-primary-900 text-primary-900' : 'border-transparent text-black-700'}`} onClick={() => go(item.key)}>{item.label}</button>)}</div>
     {error && <p role="alert" className="rounded-lg bg-status-alert-bg p-3 text-status-alert">{error}<button className="ml-3 underline" onClick={() => void reload()}>重新載入</button></p>}
     {!overview ? <p role="status">正在載入驗收流程…</p> : tab === 'overview' ? <>

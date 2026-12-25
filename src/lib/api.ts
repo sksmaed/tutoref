@@ -11,6 +11,7 @@ export const api = axios.create({
 // 手動幫每個會改資料的請求加上 X-CSRFToken。
 api.interceptors.request.use(async config => {
   if (isUnsafeMethod(config.method)) {
+    config.headers.set("X-Device-Time", new Date().toISOString());
     const token = await ensureCsrfToken();
     if (token) {
       config.headers.set(CSRF_HEADER_NAME, token);

@@ -3,6 +3,7 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  pending_feedback?: boolean;
   pending_round?: number | null;
   plan_id: string;
   tp_name: string;
@@ -302,9 +303,9 @@ export async function fetchSchedules(termId: string): Promise<ScheduleRow[]> {
 
 export async function updateSchedules(
   termId: string,
-  items: ScheduleItemInput[]
+  items: ScheduleItemInput[], confirm_close=false
 ): Promise<ScheduleRow[]> {
-  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items });
+  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items, confirm_close });
   return response.data;
 }
 
