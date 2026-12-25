@@ -453,7 +453,7 @@ export async function lockDecision(jobId: string): Promise<FinalDecisionOut> {
   return response.data;
 }
 
-/** 解鎖需要理由；權限由 policy.leader_can_unlock_result 或 admin 決定。 */
+/** 教案組長或管理帳號須填寫理由才能解鎖。 */
 export async function unlockDecision(jobId: string, reason: string): Promise<FinalDecisionOut> {
   const response = await api.post<FinalDecisionOut>(`/review/jobs/${jobId}/decision/unlock`, { reason });
   return response.data;

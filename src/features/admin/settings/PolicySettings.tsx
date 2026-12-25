@@ -14,7 +14,6 @@ const POLICY_LABELS: { key: string; label: string; hint?: string }[] = [
   { key: 'leader_can_edit_schedule', label: '組長可編輯時程' },
   { key: 'leader_can_edit_rubric', label: '組長可編輯驗收標準' },
   { key: 'leader_can_view_audit', label: '組長可看稽核紀錄' },
-  { key: 'leader_can_unlock_result', label: '組長可解鎖結果' },
   { key: 'leader_can_reopen_submission', label: '組長可重開送件' },
   { key: 'coauthor_can_edit', label: '共同作者可編輯' },
   { key: 'coauthor_can_delete', label: '共同作者可刪除' },
