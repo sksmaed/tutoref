@@ -369,6 +369,7 @@ export async function publishAssignments(
 /* ---------------- 後台：驗收結果 ---------------- */
 
 export interface FinalDecisionOut {
+  locked_at: string | null;
   decision: string;
   result_state: string;
   reason: string;
@@ -384,6 +385,7 @@ export interface FinalRecord {
 }
 
 export interface ResultRow {
+  recipients: string[];
   round_no: number;
   public_value: string | null;
   corrections: {old:string; new?:string; reason:string; actor:string; at:string; locked_by?:string; locked_at?:string}[];
@@ -812,4 +814,8 @@ export async function fetchJobReviews(jobId: string): Promise<JobReviewRow[]> {
 export async function batchDecision(job_ids: string[], decision?: 'passed' | 'remedial') {
   const { data } = await api.post<{ failures: string[] }>('/review/results/batch', { job_ids, decision });
   if (data.failures.length) throw new Error('整批未變更。' + data.failures.join('；'));
+}
+
+export async function publishCorrection(row: ResultRow, key: string) {
+  await api.post(`/review/jobs/${row.job_id}/correction`, { locked_at: row.final_decision?.locked_at }, { headers: {'Idempotency-Key': key} });
 }

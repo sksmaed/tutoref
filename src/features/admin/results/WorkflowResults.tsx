@@ -5,11 +5,21 @@ import { Dialog } from '@/components/ui/Dialog';
 import { StatusChip } from '@/features/review-shared/StatusChip';
 import { BTN, BTN_PRIMARY } from '@/lib/button-styles';
 import { TABLE, TABLE_WRAP, TD, TH, TR } from '@/lib/table-styles';
-import { unlockDecision, batchDecision, fetchJobReviews, fetchResults, type JobReviewRow, type ResultRow } from '@/services/review';
+import { publishCorrection, unlockDecision, batchDecision, fetchJobReviews, fetchResults, type JobReviewRow, type ResultRow } from '@/services/review';
 import type { Round } from '@/features/review-shared/types';
 
 const BAND: Record<string, string> = { potential_excellent: '潛力優良', pass: '通過', discussion: '待討論', fail: '未通過' };
 export function WorkflowResults({ termId, round, onChanged, onPublish }: { termId: string; round: Round; onChanged: () => Promise<void>; onPublish: () => void }) {
+  const [preview, show] = useState<{row:ResultRow;key:string}|null>(null);
+  async function notify() {
+    if (!preview) return;
+    setWorking(true);
+    try {
+      await publishCorrection(preview.row, preview.key);
+      await reload(); await onChanged(); show(null); setNotice('更正公告已發布。');
+    } catch (err) { setError(err instanceof Error ? err.message : '發布失敗'); }
+    finally { setWorking(false); }
+  }
   const [editing, edit] = useState<ResultRow | null>(null);
   const [reason, explain] = useState('');
   async function unlock() {
@@ -54,8 +64,12 @@ export function WorkflowResults({ termId, round, onChanged, onPublish }: { termI
     {unlocked.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-lg border border-primary-300 bg-primary-100 p-3 text-[14px]"><span>已選 {selected.length} 份</span><select aria-label="批量最終結果" value={decision} onChange={event => setValue(event.target.value as typeof decision)} className="ml-auto rounded-lg border border-black-200 bg-white px-3 py-2"><option value="passed">通過</option><option value="remedial">補驗</option></select><button className={BTN_PRIMARY} disabled={working || !selected.length} onClick={() => void apply(rows.filter(row => selected.includes(row.job_id)), decision)}>套用</button></div>}
     <div className={TABLE_WRAP}><table className={`${TABLE} text-[15px]`}><thead><tr><th className={TH}><input type="checkbox" aria-label="選取全部未鎖定結果" checked={unlocked.length > 0 && unlocked.every(row => selected.includes(row.job_id))} disabled={working || !unlocked.length} onChange={event => setSelected(event.target.checked ? unlocked.map(row => row.job_id) : [])} /></th>{['教案', '驗收者結果', ...(round === 'initial' ? ['平均加權分數', '系統篩選'] : []), '最終結果'].map(text => <th key={text} className={TH}>{text}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.job_id} className={`${TR} ${row.final_decision?.needs_reconfirmation ? 'bg-status-alert-bg' : ''}`}><td className={TD}><input type="checkbox" aria-label={`選取 ${row.tp_name}`} checked={selected.includes(row.job_id)} disabled={working || row.final_decision?.result_state === 'locked'} onChange={event => setSelected(event.target.checked ? [...selected, row.job_id] : selected.filter(id => id !== row.job_id))} /></td><td className={TD}><p className="font-medium">{row.tp_name}</p><p className="text-[12px] text-black-500">{row.family}家</p><button className="mt-2 text-[13px] text-primary-900 underline" disabled={working} onClick={() => void showReviews(row)}>查看驗收內容</button></td><td className={TD}>{round === 'initial' ? Object.entries(row.scores).map(([slot, score]) => <p key={slot}>驗收者 {slot}：{score}</p>) : Object.entries(row.records ?? {}).map(([slot, record]) => <p key={slot} className="text-[14px] leading-7">驗收者 {slot}・教案紙{record.sheet_result === 'passed' ? '通過' : '未通過'}／投影片{record.slide_result === 'passed' ? '通過' : '未通過'}</p>)}</td>{round === 'initial' && <><td className={TD}>{row.average === null ? '—' : Number(row.average).toFixed(1)}</td><td className={TD}>{BAND[row.band ?? ''] ?? '—'}</td></>}<td className={TD}><select aria-label={`${row.tp_name} 最終結果`} disabled={working || row.final_decision?.result_state === 'locked'} value={row.final_decision?.decision ?? ''} className="rounded-lg border border-black-200 bg-white px-3 py-2 text-[14px]" onChange={event => { if (event.target.value) void apply([row], event.target.value as 'passed' | 'remedial'); }}><option value="">未設定</option><option value="passed">通過</option><option value="remedial">補驗</option></select><div className="mt-2">{row.final_decision?.needs_reconfirmation ? <><button className="mr-2 text-primary-900 underline" disabled={working} onClick={() => void apply([row], row.final_decision!.decision as "passed" | "remedial")}>重新確認目前結果</button><StatusChip status="需重新確認" tone="alert" /><p className="mt-1 text-[12px] text-status-alert">驗收者已更新內容，請查看後重新選一次結果。</p></> : row.final_decision?.result_state === 'locked' ? <><StatusChip status="已鎖定" tone="locked" />{!(round==='final' && published) && <button disabled={working} className={BTN} onClick={()=>{edit(row);explain('')}}>解鎖更正</button>}</> : row.final_decision ? <StatusChip status="待鎖定" tone="active" /> : null}</div>
       {row.public_value && <p>已公告：{row.public_value==='passed'?'通過':'補驗'}{row.public_value!==row.final_decision?.decision && '（更正尚未通知）'}</p>}
+      {row.public_value && row.final_decision?.result_state==='locked' && row.final_decision.decision!==row.public_value && <button disabled={working} className={BTN_PRIMARY} onClick={()=>show({row,key:crypto.randomUUID()})}>發布更正公告</button>}
       {!!row.corrections.length && <details><summary className="cursor-pointer">更正紀錄（{row.corrections.length}）</summary>{row.corrections.map(c=><p key={c.at} className="max-w-xs whitespace-normal py-2 text-sm">{new Date(c.at).toLocaleString()} {c.actor} 解鎖：{c.reason}<br/>{c.old==='passed'?'通過':'補驗'} → {c.new?(c.new==='passed'?'通過':'補驗'):'更正中'} {c.locked_at && new Date(c.locked_at).toLocaleString()} {c.locked_by}</p>)}</details>}
       </td></tr>)}</tbody></table></div>
+    <Dialog open={!!preview} title="確認發布更正公告" busy={working} onClose={()=>show(null)} footer={<button disabled={working} className={BTN_PRIMARY} onClick={()=>void notify()}>發布並寄送 Email</button>}>
+      {preview && <><p>收件人：{preview.row.recipients.join('、')}</p><p className="my-4 rounded-lg bg-primary-100 p-4">{preview.row.tp_name}：{preview.row.public_value==='passed'?'通過 → 補驗':'補驗 → 通過'}<br/>如有疑問，請聯絡教案組。</p>{error && <p role="alert">{error}</p>}</>}
+    </Dialog>
     <Dialog open={!!editing} title="解鎖更正" onClose={()=>edit(null)} busy={working} footer={<button className={BTN_PRIMARY} disabled={!reason.trim()||working} onClick={()=>void unlock()}>確認解鎖</button>}>
       <p>{editing?.tp_name}・只能修改最終結果，驗收者無法再修改。已公告的結果會維持到發布更正公告。</p>
       <label>解鎖理由（僅供管理者查閱）<textarea className="mt-2 w-full rounded-lg border p-3" value={reason} onChange={e=>explain(e.target.value)} /></label>
