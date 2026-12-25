@@ -3,6 +3,7 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  public_rounds: {id:string;number:number;result:string|null;sheet:string}[];
   pending_feedback?: boolean;
   pending_round?: number | null;
   plan_id: string;
@@ -466,7 +467,7 @@ export async function publishResults(
 ): Promise<{ announcement_id: string; published_at: string }> {
   const response = await api.post<{ announcement_id: string; published_at: string }>(
     '/review/results/publish',
-    { term_id: termId, stage, job_ids: jobIds, ...options }
+    { term_id: termId, stage, job_ids: jobIds, ...options }, {headers:{"Idempotency-Key":crypto.randomUUID()}}
   );
   return response.data;
 }
@@ -830,4 +831,10 @@ export async function remedialRounds(term_id:string) {
 }
 export async function openRemedial(id:string) {
   await api.post(`/review/jobs/${id}/remedial`,{});
+}
+
+export type Delivery = {sent:number;pending:number;failed:{email:string;reason:string}[]};
+export async function announcementDelivery(id:string,retry=false) {
+  const url=`/review/announcements/${id}`;
+  return (retry ? await api.post<Delivery>(url+'/retry',{}) : await api.get<Delivery>(url+'/delivery')).data;
 }

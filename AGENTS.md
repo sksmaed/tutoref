@@ -110,4 +110,15 @@ npm run lint         # ESLint
 ## Commit / PR
 
 - Commit 訊息用 conventional commits（`feat:`、`fix:`、`refactor:`……），現有歷史為準。
-- 分支開自 `main`，PR 目標也是 `main`。
+- Tutoref 里程碑分支開自 `dev/mvp-review-tp-workflow`，PR 目標亦同。
+
+## Tutoref 里程碑固定開發流程
+
+1. 在 /workspace 確認工作目錄、README.md、前後端 AGENTS.md、各 repo 分支、commit 與未提交修改。缺少指定目錄就停止。唯讀比對 tutoref_design/main 與遠端，必要時在暫存目錄讀取最新版本，不修改設計 repo 或 master prototype。
+2. 從對應的 docs/examples 交付包與 prototype/master/ACCEPTANCE.md 開始，核對 docs/features、相依規格及 master 畫面。依已確認規則開發，保留已合併的 Milestone 1 行為，列出 Baseline、Open 與衝突。
+3. 以最新 dev/mvp-review-tp-workflow 盤點差異。先 fetch 檢查兩邊是否包含最新 dev，回報落後與衝突，不自行改寫歷史。
+4. 列出優先順序、影響範圍、風險及分段提交計畫。保留使用者修改，僅依授權切分支、merge、rebase、commit、push、開 PR 或部署。
+5. 對齊 API、權限、資料表、回填及復原方式。保留 PostgreSQL、Elasticsearch、附件和帳號，套用 migration 前備份與檢查計畫，禁止初始化或清除 Volume。
+6. 後端先實作並執行工程檢查。pytest 使用獨立測試資料庫、MEDIA_ROOT、記憶體郵件與隔離的外部服務，不操作真實資料。
+7. 前端依 API 與 master 實作，依序通過 tsc --noEmit、next build。
+8. 開發交付使用 /workspace/environment/env.sh 和 start.sh。確認現有程序指向正確工作樹，必要時只重啟本專案的前後端，驗證 localhost:3000 和 8004，回報版本與限制。測試案例走查及 UIUX 驗收另行交接，不發布含私人資料的快照。

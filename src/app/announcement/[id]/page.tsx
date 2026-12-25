@@ -1,5 +1,6 @@
 'use client';
 
+import { DeliveryPanel } from "@/features/announcement/DeliveryPanel";
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
@@ -63,6 +64,7 @@ export default function AnnouncementDetailPage({ params }: { params: Promise<{ i
             <ReactMarkdown>{announcement.body || '（沒有內文）'}</ReactMarkdown>
           </div>
           <AnnouncementActions announcement={announcement} />
+          {announcement.send_email && <DeliveryPanel id={id}/>}
         </article>
       )}
     </section>
