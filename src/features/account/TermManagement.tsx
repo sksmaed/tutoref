@@ -1,106 +1,41 @@
 'use client';
 
-import { Zap } from 'lucide-react';
 import { Dialog } from '@/components/ui/Dialog';
-import { BTN, BTN_PRIMARY, BTN_SM } from '@/lib/button-styles';
-import { TABLE, TABLE_WRAP, TD, TH, TR } from '@/lib/table-styles';
+import { BTN, BTN_PRIMARY } from '@/lib/button-styles';
 import { TERM_CONFIRMATION, useTermManagement } from './useTermManagement';
 
 export function TermManagement({ enabled, reloadContext }: { enabled: boolean; reloadContext: () => Promise<void> }) {
   const state = useTermManagement(enabled, reloadContext);
   if (!enabled) return null;
-
-  const currentYear = new Date().getFullYear() % 100;
-  const knownYears = state.terms.map((term) => Number(term.academic_year)).filter((year) => Number.isInteger(year) && year >= 0 && year <= 99);
-  const firstYear = Math.max(0, Math.min(currentYear - 5, ...knownYears));
-  const lastYear = Math.min(99, Math.max(currentYear, ...knownYears) + 5);
-  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => String(firstYear + index).padStart(2, '0'));
-  const outlineButton = `${BTN} border-primary-900 text-primary-900`;
-  const termCell = `${TD} border-black-200 text-center`;
-
+  const term = state.current;
   return (
-    <section aria-labelledby="term-management-title" className="mt-12 font-['Noto_Sans_TC']">
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h2 id="term-management-title" className="text-[16px] font-bold text-black-700">期別管理</h2>
-        <button type="button" onClick={state.begin} className={`${BTN_PRIMARY} ${BTN_SM} shadow-sm`}>
-          <Zap size={16} strokeWidth={1.8} aria-hidden />開始新的一期
-        </button>
-      </div>
-
-      {state.loadError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-white p-5 text-[14px] text-status-alert">
-          {state.loadError}<button type="button" className={BTN} onClick={() => void state.load()}>重新載入</button>
+    <section aria-labelledby="term-title" className="mt-10 space-y-4">
+      <h2 id="term-title" className="font-semibold text-black-700">期別管理</h2>
+      {state.created && <p role="status" className="rounded-lg bg-status-done-bg p-4 text-status-done">
+        已建立並切換至 {state.created.label}，本期成員與時程請重新設定。
+      </p>}
+      {state.loadError ? <p role="alert">{state.loadError} <button className={BTN} onClick={()=>void state.load()}>重新載入</button></p> :
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-5">
+          <p>{term ? '目前期別　'+term.label : state.loading ? '載入中…' : '目前沒有進行中的期別'}</p>
+          <button className={BTN_PRIMARY} disabled={!term || term.is_readonly || state.loading} onClick={state.begin}>開始新的一期</button>
+        </div>}
+      {term && <Dialog open={state.open} title="開始新的一期" onClose={state.close} busy={state.submitting}
+        footer={<><button className={BTN} disabled={state.submitting} onClick={state.close}>取消</button>
+          <button className={BTN_PRIMARY} disabled={!state.valid || state.submitting} onClick={()=>void state.submit()}>建立並切換到 {term.next_label}</button></>}>
+        <div className="space-y-4 leading-7">
+          <p className="rounded-lg bg-primary-100 p-4 text-center text-xl font-semibold">{term.label} → {term.next_label}</p>
+          <p>全站立即切換。舊期資料保留，停止修改並暫不顯示。成員需重新新增或匯入，時程需重新設定。</p>
+          <ul>{(['initial','final'] as const).map(kind=><li key={kind}>{kind==='initial'?'初驗':'總驗'}標準　{term.standards.includes(kind)?'沿用本期正式版，建立新版 v1':'本期尚無正式版，開期後需另行設定'}</li>)}</ul>
+          {term.pending && <p className="rounded-lg bg-status-alert-bg p-3 text-status-alert">本期仍有未完成驗收，仍可開期。</p>}
+          <p>無法自行復原。開錯期須請後台工程師處理。</p>
+          {term.exists ? <p role="alert">下一期已存在，請聯絡後台工程師，不能跳過它建立其他期別。</p> :
+            <label className="block">請輸入「{TERM_CONFIRMATION}」以確認
+              <input className="mt-2 block w-full rounded-lg border border-black-200 px-3 py-2" autoComplete="off"
+                disabled={state.submitting} value={state.confirmation} onChange={e=>state.setConfirmation(e.target.value)} />
+            </label>}
+          {state.submitError && <p role="alert" className="text-status-alert">{state.submitError}</p>}
         </div>
-      ) : (
-        <div className={TABLE_WRAP} aria-busy={state.loading}>
-          <table className={`${TABLE} table-fixed`}>
-            <caption className="sr-only">各期教案與團員統計</caption>
-            <thead><tr>
-              {['期別', '教案數', '團員人數'].map((label) => <th key={label} scope="col" style={{ textAlign: 'center' }} className={`${TH} border-r border-black-200 last:border-r-0`}>{label}</th>)}
-            </tr></thead>
-            <tbody>
-              {state.loading && !state.terms.length ? <tr><td colSpan={3} className={`${termCell} text-black-500`}>載入中…</td></tr> :
-                !state.terms.length ? <tr><td colSpan={3} className={`${termCell} text-black-500`}>尚無期別資料</td></tr> :
-                state.terms.map((term) => (
-                  <tr key={term.id} className={TR}>
-                    <td className={`${termCell} border-r`}>
-                      <span className="inline-flex flex-wrap items-center justify-center gap-2">
-                        {term.label}
-                        {term.is_active && <span className="rounded border border-primary-900 px-2 py-0.5 text-[12px] text-primary-900">本期</span>}
-                      </span>
-                    </td>
-                    <td className={`${termCell} border-r tabular-nums`}>{term.plan_count}</td>
-                    <td className={`${termCell} tabular-nums`}>{term.member_count}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <Dialog open={state.open} onClose={state.close} title="開始新的一期" variant="compact" busy={state.submitting}
-        footer={<div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={state.close} disabled={state.submitting} className={outlineButton}>取消</button>
-          <button type="submit" form="start-term-form" disabled={!state.valid || state.submitting}
-            className={`${BTN_PRIMARY} disabled:border-black-200 disabled:bg-black-200 disabled:opacity-100`}>
-            {state.submitting ? '送出中…' : '送出'}
-          </button>
-        </div>}>
-        <form id="start-term-form" onSubmit={(event) => { event.preventDefault(); void state.submit(); }} className="space-y-5 font-['Noto_Sans_TC'] text-[14px]">
-          <fieldset disabled={state.submitting}>
-            <legend className="mb-2 font-bold text-black-900">期別</legend>
-            <div className="grid grid-cols-[1.15fr_1fr] gap-2">
-              <label className="min-w-0">
-                <span className="sr-only">年份</span>
-                <select aria-label="年份" value={state.year} onChange={(event) => state.setYear(event.target.value)} required
-                  className={`h-9 w-full rounded-lg border border-black-200 bg-white px-3 outline-none focus:border-primary-900 focus:ring-1 focus:ring-primary-900 ${state.year ? 'text-black-900' : 'text-black-500'}`}>
-                  <option value="" disabled>年份</option>
-                  {years.map((year) => <option value={year} key={year}>{year}</option>)}
-                </select>
-              </label>
-              <div role="group" aria-label="季別" className="grid grid-cols-2 rounded-lg bg-black-100">
-                {(['冬', '夏'] as const).map((period) => <button key={period} type="button" aria-pressed={state.period === period}
-                  onClick={() => state.setPeriod(period)}
-                  className={`h-9 cursor-pointer rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary-900 ${state.period === period ? 'bg-primary-900 font-medium text-white' : 'text-black-700'}`}>{period}</button>)}
-              </div>
-            </div>
-          </fieldset>
-          <label className="block">
-            <span className="mb-2 block font-bold text-black-900">再次確認</span>
-            <input value={state.confirmation} disabled={state.submitting} onChange={(event) => state.setConfirmation(event.target.value)}
-              autoComplete="off" placeholder={`請輸入「${TERM_CONFIRMATION}」`} aria-describedby={state.submitError ? 'start-term-error' : undefined}
-              className="h-9 w-full rounded-lg border border-black-200 px-3 text-black-900 outline-none placeholder:text-black-500 focus:border-primary-900 focus:ring-1 focus:ring-primary-900" />
-          </label>
-          {state.submitError && <p id="start-term-error" role="alert" className="text-[13px] text-status-alert">{state.submitError}</p>}
-        </form>
-      </Dialog>
-
-      <Dialog open={!!state.created} onClose={state.dismissSuccess} title="新的一期開始囉！" variant="compact"
-        footer={<div className="flex justify-center"><button type="button" className={`${BTN_PRIMARY} min-w-40 py-3`} onClick={state.dismissSuccess}>我知道了</button></div>}>
-        <p className="text-center font-['Noto_Sans_TC'] text-[15px] font-medium leading-6 text-black-900">
-          接下來請至「成員管理」設定角色權限、<br className="hidden sm:block" />寄出授權信給本期團員。
-        </p>
-      </Dialog>
+      </Dialog>}
     </section>
   );
 }

@@ -27,13 +27,13 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
   useEffect(() => {
     if (!open) return;
     setMode('single'); setFile(null); setPreview(null); setRows([]); setParseError('');
-    setPerson(member ? { name: member.name, email: member.email, assignments: member.roles.map((role) => ({ role: role.role, family_id: role.family_id ?? '' })) } : emptyPerson());
+    setPerson(member ? { name: member.name, email: member.email, assignments: member.roles.map((role) => ({ role: role.role, family_id: role.role==='leader'?null:role.family_id ?? '' })) } : emptyPerson());
   }, [open, member]);
   const busy = working || parsing;
   const familyByName = new Map(families.map((family) => [family.name, family.id]));
   const selected = rows.filter((row) => row.selected);
   const selectedValid = selected.length > 0 && selected.every((row) => row.name.trim() && validEmail(row.email) && row.roles.length > 0 && familyByName.has(row.family));
-  const singleValid = person.name.trim() && validEmail(person.email) && person.assignments.length > 0 && person.assignments.every((pair) => pair.role && (pair.family_id || pair.role === 'leader'));
+  const singleValid = person.name.trim() && validEmail(person.email) && person.assignments.length > 0 && person.assignments.every((pair) => pair.role && (pair.role === 'leader' ? !pair.family_id : !!pair.family_id));
   function chooseFile(chosen: File | null) {
     setParseError(''); setPreview(null); setRows([]);
     if (chosen && !chosen.name.toLowerCase().endsWith('.xlsx')) { setParseError('請選擇 .xlsx 格式的通訊錄。'); setFile(null); return; }
@@ -57,7 +57,7 @@ export function MemberInviteDialog({ open, member, families, working, onClose, o
     finally { setParsing(false); }
   }
   async function submit() {
-    const people = mode === 'single' ? [{ ...person, assignments: person.assignments.map((pair) => ({ ...pair, family_id: pair.family_id || null })) }] : selected.map((row) => ({ name: row.name.trim(), email: row.email.trim(), assignments: row.roles.map((role) => ({ family_id: familyByName.get(row.family)!, role })) }));
+    const people = mode === 'single' ? [{ ...person, assignments: person.assignments.map((pair) => ({ ...pair, family_id: pair.family_id || null })) }] : selected.map((row) => ({ name: row.name.trim(), email: row.email.trim(), assignments: row.roles.map((role) => ({ family_id: role==='leader'?null:familyByName.get(row.family)!, role })) }));
     if (await onSave(people)) onClose();
   }
   return <Dialog open={open} onClose={onClose} busy={busy} title={member ? '編輯成員' : preview ? '通訊錄匯入預覽' : '新增成員'} variant={preview ? 'default' : 'compact'} size={preview ? 'lg' : 'sm'} bodyClassName={preview ? 'flex overflow-hidden' : undefined} footer={<>

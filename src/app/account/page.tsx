@@ -8,15 +8,17 @@ import { PageHead } from '@/components/layout/PageHead';
 import { useAuth } from '@/features/auth/useAuth';
 import { useTermContext } from '@/features/review-shared/useTermContext';
 import { ProfileCard } from '@/features/account/AccountCards';
+import { PeriodSchedule } from '@/features/admin/review-manage/PeriodSchedule';
+import { formatDateTime } from '@/features/review-shared/format';
 import { TermManagement } from '@/features/account/TermManagement';
 import { useProfileEdit } from '@/features/account/useProfileEdit';
 import { BTN, BTN_PRIMARY, BTN_SM } from '@/lib/button-styles';
 
-/** 所有登入帳號可編輯基本資訊；期別管理只開放本期教案組長。 */
+/** 所有登入帳號可編輯基本資訊；開期只開放管理帳號。 */
 export default function AccountPage() {
   const router = useRouter();
   const { loading, authenticated, user } = useAuth();
-  const { can, reload } = useTermContext();
+  const { context, can, reload } = useTermContext();
   const profile = useProfileEdit();
   const [saved, setSaved] = useState(false);
 
@@ -48,7 +50,21 @@ export default function AccountPage() {
         </div>
         <ProfileCard user={user} editing={profile.editing} name={profile.name} onNameChange={profile.setName} error={profile.error} />
       </section>
-      <TermManagement enabled={can('organization.manage')} reloadContext={reload} />
+      <TermManagement enabled={can('term.start')} reloadContext={reload} />
+      {context?.current_term && <section className="mt-10 space-y-4">
+        <h2 className="font-semibold text-black-700">本期時程・{context.current_term.label}</h2>
+        {can('schedule.manage') ? <PeriodSchedule key={context.current_term.id} termId={context.current_term.id} reload={reload} /> :
+          <div className="rounded-lg bg-white p-5">
+            <p className="mb-3 text-sm text-black-700">由本期教案組長設定。</p>
+            <dl className="grid gap-3 md:grid-cols-2">
+              {(['initial','final'] as const).map(stage=><div key={stage} className="space-y-2">
+                <dt className="font-semibold">{stage==='initial'?'初驗':'總驗'}</dt>
+                <dd>送件截止　{formatDateTime(context.stage_state[stage].submission_due_at)}</dd>
+                <dd>驗收截止　{formatDateTime(context.stage_state[stage].review_due_at)}</dd>
+              </div>)}
+            </dl>
+          </div>}
+      </section>}
       <Toast open={saved} type="success" title="設定已儲存" onClose={() => setSaved(false)} />
     </div>
   );

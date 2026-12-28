@@ -176,7 +176,7 @@ export default function AnnouncementPage() {
                       />
                     </div>
                     <p className="mt-1 font-['Noto_Sans_TC'] text-[11px] text-black-500">
-                      {formatDateTime(row.published_at)}・{row.published_by_name ?? '教案組'}
+                      {row.failed_count>0 && <span className="mr-2 text-status-alert">Email 失敗 {row.failed_count}</span>}{formatDateTime(row.published_at)}・{row.published_by_name ?? '教案組'}
                     </p>
                     {row.body && (
                       <p className="mt-2 line-clamp-2 font-['Noto_Sans_TC'] text-[12px] leading-[160%] text-black-700">

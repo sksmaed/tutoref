@@ -3,6 +3,7 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  submitted_rounds: number[];
   public_rounds: {id:string;number:number;result:string|null;sheet:string}[];
   pending_feedback?: boolean;
   pending_round?: number | null;
@@ -94,6 +95,7 @@ export async function submitFamilyRound(
 
 /** GET /review/jobs?assigned_to=me 的一列。 */
 export interface ReviewJobRow {
+  frozen: boolean;
   writer_ids: string[];
   assignment_manual: boolean;
   rubric_version: number | null;
@@ -390,6 +392,9 @@ export interface FinalRecord {
 
 export interface ResultRow {
   can_open: boolean;
+  target_round: number;
+  consumed: boolean;
+  publications: {id:string;by:string;at:string;correction:boolean;value:string;email:boolean}[];
   recipients: string[];
   round_no: number;
   public_value: string | null;
@@ -707,6 +712,7 @@ export type AnnouncementType =
   | 'remedial';
 
 export interface AnnouncementRow {
+  failed_count: number;
   audience_roles?: string[];
   audience_families?: string[];
   actions?: string[];
@@ -821,6 +827,17 @@ export async function batchDecision(job_ids: string[], decision?: 'passed' | 're
   if (data.failures.length) throw new Error('整批未變更。' + data.failures.join('；'));
 }
 
+export async function publishCorrections(rows:ResultRow[], key:string) {
+  const versions = Object.fromEntries(rows.map(row=>[row.job_id,row.final_decision?.locked_at]));
+  await api.post('/review/results/corrections',versions,{headers:{'Idempotency-Key':key}});
+}
+
+export async function openRemedialBatch(rows: ResultRow[]) {
+  return (await api.post<{round_no:number;count:number}>('/review/remedial-rounds',{
+    ids:rows.map(row=>row.job_id),round_no:rows[0].target_round
+  })).data;
+}
+
 export async function publishCorrection(row: ResultRow, key: string) {
   await api.post(`/review/jobs/${row.job_id}/correction`, { locked_at: row.final_decision?.locked_at }, { headers: {'Idempotency-Key': key} });
 }
@@ -833,7 +850,7 @@ export async function openRemedial(id:string) {
   await api.post(`/review/jobs/${id}/remedial`,{});
 }
 
-export type Delivery = {sent:number;pending:number;failed:{email:string;reason:string}[]};
+export type Delivery = {history:{at:string;retry:boolean;sent:number;failed:number}[];sent:number;pending:number;failed:{email:string;reason:string}[]};
 export async function announcementDelivery(id:string,retry=false) {
   const url=`/review/announcements/${id}`;
   return (retry ? await api.post<Delivery>(url+'/retry',{}) : await api.get<Delivery>(url+'/delivery')).data;

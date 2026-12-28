@@ -38,7 +38,7 @@ export async function saveFinalRevision(planId: string, revision: FinalRevision)
   return (await api.put<FinalRevision>(`/review/plans/${planId}/final-revision`, { sheet_id: revision.sheet?.id, slide_id: revision.slide?.id, worksheet_ids: revision.worksheets.map(file => file.id), note: revision.note })).data;
 }
 export async function automaticAssignments(termId: string, stage: Round, mode: 'fill' | 'balance' | 'reuse', count: number, round_no=1) {
-  return (await api.post<{ changed: number; unfilled: { name: string; assigned: number; requested: number }[]; loads: Record<string, number> }>('/review/assignments/automatic', { term_id: termId, stage, mode, count, round_no })).data;
+  return (await api.post<{ suggestions?: Record<string,string[]>; changed: number; unfilled: { name: string; assigned: number; requested: number }[]; loads: Record<string, number> }>('/review/assignments/automatic', { term_id: termId, stage, mode, count, round_no })).data;
 }
 export async function fetchRubricDraft(termId: string, kind: Round) { return (await api.get<RubricDraft | null>('/review/rubric-draft', { params: { term_id: termId, kind } })).data; }
 export async function saveRubricDraft(termId: string, kind: Round, draft: RubricDraft) { return (await api.put<RubricDraft>('/review/rubric-draft', draft, { params: { term_id: termId, kind } })).data; }

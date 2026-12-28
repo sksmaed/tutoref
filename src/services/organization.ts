@@ -2,13 +2,14 @@ import { api } from '@/lib/api';
 import type { TermRow } from './review';
 
 export interface TermSummary extends TermRow {
-  plan_count: number;
-  member_count: number;
+  next_label: string;
+  exists: boolean;
+  pending: boolean;
+  standards: ('initial'|'final')[];
 }
 
 export interface StartTermInput {
-  academic_year: string;
-  semester_period: '冬' | '夏';
+  source_id: string;
   confirmation: string;
 }
 
@@ -17,7 +18,7 @@ export async function fetchTermManagement(): Promise<TermSummary[]> {
   return data;
 }
 
-export async function startTerm(input: StartTermInput): Promise<TermSummary> {
-  const { data } = await api.post<TermSummary>('/organization/terms/start', input);
+export async function startTerm(input: StartTermInput): Promise<TermRow> {
+  const { data } = await api.post<TermRow>('/organization/terms/start', input);
   return data;
 }

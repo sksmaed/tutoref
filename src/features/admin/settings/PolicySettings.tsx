@@ -11,7 +11,6 @@ const POLICY_LABELS: { key: string; label: string; hint?: string }[] = [
   { key: 'parent_can_see_raw_score', label: '家長可看到原始分數' },
   { key: 'show_live_score_to_reviewer', label: 'Reviewer 表單顯示試算分數' },
   { key: 'reviewer_can_edit_after_submit', label: 'Reviewer 提交後可修改' },
-  { key: 'leader_can_edit_schedule', label: '組長可編輯時程' },
   { key: 'leader_can_edit_rubric', label: '組長可編輯驗收標準' },
   { key: 'leader_can_view_audit', label: '組長可看稽核紀錄' },
   { key: 'leader_can_reopen_submission', label: '組長可重開送件' },

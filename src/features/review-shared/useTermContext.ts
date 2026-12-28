@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '@/lib/api';
+import { api, setRequestTerm } from '@/lib/api';
 import { useAuth } from '@/features/auth/useAuth';
 import type { Capability, TermContext } from './types';
 
@@ -27,6 +27,7 @@ function notify() {
 }
 
 export function clearTermContextCache() {
+  setRequestTerm();
   cache.data = null;
   cache.promise = null;
   cache.loaded = false;
@@ -47,6 +48,7 @@ function loadTermContext(force = false): Promise<TermContext | null> {
   if (!cache.promise) {
     cache.promise = fetchTermContext()
       .then((data) => {
+        setRequestTerm(data?.current_term?.id);
         cache.data = data;
         cache.loaded = true;
         return data;

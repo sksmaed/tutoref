@@ -4,6 +4,7 @@ export type Round = 'initial' | 'final';
 
 /** 後端算好的能力字串，前端只做 includes()，不自己推導。 */
 export type Capability =
+  | 'term.start'
   | 'result.unlock'
   | 'schedule.manage'
   | 'admin.enter'

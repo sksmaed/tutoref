@@ -7,10 +7,19 @@ export const api = axios.create({
   withCredentials: true, // 關鍵：送/收 Session Cookie
 });
 
+let currentTermId: string | undefined;
+
+export function setRequestTerm(termId?: string) {
+  currentTermId = termId;
+}
+
 // 跨網域（frontend/backend 不同 host）下 axios 不會自動帶 XSRF header，
 // 手動幫每個會改資料的請求加上 X-CSRFToken。
 api.interceptors.request.use(async config => {
   if (isUnsafeMethod(config.method)) {
+    if (currentTermId && /^[/](review[/]|organization[/]|teaching-plan[/](upload-file|detail[/]))/.test(config.url ?? "")) {
+      config.headers.set("X-Tutoref-Term", currentTermId);
+    }
     config.headers.set("X-Device-Time", new Date().toISOString());
     const token = await ensureCsrfToken();
     if (token) {
@@ -36,7 +45,8 @@ const MESSAGES = new Map<string, string>([
   ['organization:account_mismatch', '請輸入目前登入的帳號信箱，或先切換帳號。'],
   ['organization:resend_cooldown', '授權信正在寄送或剛寄出，請稍後再試。'],
   ['organization:invalid_workbook', '無法讀取通訊錄，請檢查 Excel 格式、家別分頁和姓名、信箱欄位。'],
-  ['organization:term_not_manageable', '此期別已無法操作，請重新整理確認本期。'],
+  ['organization:term_not_manageable', '目前已切換期別或無管理權限，請先複製尚未儲存的內容。'],
+  ['organization:term_changed', '目前已切換期別，請先複製尚未儲存的內容。'],
   ['review:already_submitted', '本家已送驗，請重新整理查看進度。'],
   ['review:term_readonly', '目前已切換期別，舊期資料唯讀。請先複製尚未儲存的內容。'],
   ['review:schedule_incomplete', '請先由教案組長完整設定全期四項驗收時程。'],
