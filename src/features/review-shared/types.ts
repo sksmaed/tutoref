@@ -4,6 +4,9 @@ export type Round = 'initial' | 'final';
 
 /** 後端算好的能力字串，前端只做 includes()，不自己推導。 */
 export type Capability =
+  | 'term.start'
+  | 'result.unlock'
+  | 'schedule.manage'
   | 'admin.enter'
   | 'announcement.publish'
   | 'audit.view'
@@ -47,7 +50,6 @@ export interface PolicyOut {
   reviewer_anonymous_to_author: boolean;
   leader_can_edit_rubric: boolean;
   leader_can_view_audit: boolean;
-  leader_can_unlock_result: boolean;
   leader_can_edit_schedule: boolean;
   leader_can_reopen_submission: boolean;
   coauthor_can_edit: boolean;

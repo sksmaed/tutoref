@@ -3,6 +3,10 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  submitted_rounds: number[];
+  public_rounds: {id:string;number:number;result:string|null;sheet:string}[];
+  pending_feedback?: boolean;
+  pending_round?: number | null;
   plan_id: string;
   tp_name: string;
   writer_names: string[];
@@ -54,6 +58,7 @@ export interface MissingItem {
 }
 
 export interface FamilySubmissionPayload {
+  round_no?: number;
   term_id: string;
   family_id: string;
   stage: Round;
@@ -90,6 +95,7 @@ export async function submitFamilyRound(
 
 /** GET /review/jobs?assigned_to=me 的一列。 */
 export interface ReviewJobRow {
+  frozen: boolean;
   writer_ids: string[];
   assignment_manual: boolean;
   rubric_version: number | null;
@@ -300,9 +306,9 @@ export async function fetchSchedules(termId: string): Promise<ScheduleRow[]> {
 
 export async function updateSchedules(
   termId: string,
-  items: ScheduleItemInput[]
+  items: ScheduleItemInput[], confirm_close=false
 ): Promise<ScheduleRow[]> {
-  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items });
+  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items, confirm_close });
   return response.data;
 }
 
@@ -369,6 +375,7 @@ export async function publishAssignments(
 /* ---------------- 後台：驗收結果 ---------------- */
 
 export interface FinalDecisionOut {
+  locked_at: string | null;
   decision: string;
   result_state: string;
   reason: string;
@@ -384,6 +391,14 @@ export interface FinalRecord {
 }
 
 export interface ResultRow {
+  can_open: boolean;
+  target_round: number;
+  consumed: boolean;
+  publications: {id:string;by:string;at:string;correction:boolean;value:string;email:boolean}[];
+  recipients: string[];
+  round_no: number;
+  public_value: string | null;
+  corrections: {old:string; new?:string; reason:string; actor:string; at:string; locked_by?:string; locked_at?:string}[];
   /** 總驗才有：教案紙 / 投影片各自的判定。 */
   records?: Record<string, FinalRecord>;
   job_id: string;
@@ -443,7 +458,7 @@ export async function lockDecision(jobId: string): Promise<FinalDecisionOut> {
   return response.data;
 }
 
-/** 解鎖需要理由；權限由 policy.leader_can_unlock_result 或 admin 決定。 */
+/** 教案組長或管理帳號須填寫理由才能解鎖。 */
 export async function unlockDecision(jobId: string, reason: string): Promise<FinalDecisionOut> {
   const response = await api.post<FinalDecisionOut>(`/review/jobs/${jobId}/decision/unlock`, { reason });
   return response.data;
@@ -457,7 +472,7 @@ export async function publishResults(
 ): Promise<{ announcement_id: string; published_at: string }> {
   const response = await api.post<{ announcement_id: string; published_at: string }>(
     '/review/results/publish',
-    { term_id: termId, stage, job_ids: jobIds, ...options }
+    { term_id: termId, stage, job_ids: jobIds, ...options }, {headers:{"Idempotency-Key":crypto.randomUUID()}}
   );
   return response.data;
 }
@@ -697,6 +712,7 @@ export type AnnouncementType =
   | 'remedial';
 
 export interface AnnouncementRow {
+  failed_count: number;
   audience_roles?: string[];
   audience_families?: string[];
   actions?: string[];
@@ -804,4 +820,38 @@ export interface JobReviewRow {
 export async function fetchJobReviews(jobId: string): Promise<JobReviewRow[]> {
   const response = await api.get<JobReviewRow[]>(`/review/jobs/${jobId}/reviews`);
   return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function batchDecision(job_ids: string[], decision?: 'passed' | 'remedial') {
+  const { data } = await api.post<{ failures: string[] }>('/review/results/batch', { job_ids, decision });
+  if (data.failures.length) throw new Error('整批未變更。' + data.failures.join('；'));
+}
+
+export async function publishCorrections(rows:ResultRow[], key:string) {
+  const versions = Object.fromEntries(rows.map(row=>[row.job_id,row.final_decision?.locked_at]));
+  await api.post('/review/results/corrections',versions,{headers:{'Idempotency-Key':key}});
+}
+
+export async function openRemedialBatch(rows: ResultRow[]) {
+  return (await api.post<{round_no:number;count:number}>('/review/remedial-rounds',{
+    ids:rows.map(row=>row.job_id),round_no:rows[0].target_round
+  })).data;
+}
+
+export async function publishCorrection(row: ResultRow, key: string) {
+  await api.post(`/review/jobs/${row.job_id}/correction`, { locked_at: row.final_decision?.locked_at }, { headers: {'Idempotency-Key': key} });
+}
+
+export interface RemedialItem { id:string; tp_name:string; round_no:number; assigned:boolean; state:string }
+export async function remedialRounds(term_id:string) {
+  return (await api.get<RemedialItem[]>('/review/remedial-rounds',{params:{term_id}})).data;
+}
+export async function openRemedial(id:string) {
+  await api.post(`/review/jobs/${id}/remedial`,{});
+}
+
+export type Delivery = {history:{at:string;retry:boolean;sent:number;failed:number}[];sent:number;pending:number;failed:{email:string;reason:string}[]};
+export async function announcementDelivery(id:string,retry=false) {
+  const url=`/review/announcements/${id}`;
+  return (retry ? await api.post<Delivery>(url+'/retry',{}) : await api.get<Delivery>(url+'/delivery')).data;
 }

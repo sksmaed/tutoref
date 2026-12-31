@@ -35,7 +35,7 @@ export function RosterMembersTable({ rows, loading, working, menu, onMenuChange,
           <td className={`${GRID_CELL} text-center [overflow-wrap:anywhere]`}>{row.email}</td>
           <td className={GRID_CELL}><div className="flex flex-wrap justify-center gap-x-3 gap-y-1.5">
             {row.roles.length ? row.roles.map((role) => <span key={`${role.family_id}:${role.role}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-[14px] leading-6">
-              <span className="rounded border border-primary-900 px-2 text-[12px] leading-5 text-primary-900">{role.family_name || '全團'}</span>
+              <span className="rounded border border-primary-900 px-2 text-[12px] leading-5 text-primary-900">{role.role==='leader'?'團本':role.family_name || '待指定家別'}</span>
               {ROLE_LABEL[role.role] || role.role}
             </span>) : <span className="text-black-500">—</span>}
           </div></td>

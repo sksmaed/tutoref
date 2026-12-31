@@ -27,7 +27,8 @@ export default function WorkflowWorkspace({ jobId }: { jobId: string }) {
   }, [jobId]);
   useEffect(() => { setLoading(true); load().catch(err => setError(err instanceof Error ? err.message : '無法載入工作區')).finally(() => setLoading(false)); }, [load]);
   const isFinal = workspace?.job.job_type === 'final_review', round = isFinal ? 'final' : 'initial';
-  const back = `/review/tasks?round=${round}`;
+  const number=workspace?.job.round_no??1;
+  const back = '/review/tasks?round='+round+(number>1?'&cycle='+number:'');
   const submitted = isFinal ? workspace?.my_record?.review_state === 'submitted' : !!workspace?.my_submission && ['submitted', 'edited'].includes(workspace.my_submission.review_state);
   const locked = !!workspace?.job.locked || !workspace?.my_slot || !!workspace?.job.is_author;
   function navigate(href: string) { if (dirty && !locked) setLeaveTo(href); else router.push(href); }
@@ -84,6 +85,13 @@ export default function WorkflowWorkspace({ jobId }: { jobId: string }) {
     {workspace.job.same_family && !workspace.job.is_author && <p className="rounded-lg bg-primary-100 p-3 text-[14px] text-primary-900">提醒：這是同家教案，教案組已手動指派給你，可以照常驗收。</p>}
     {notice && <p role="status" className="text-[14px] text-status-done">{notice}</p>}
     {error && <p role="alert" className="rounded-lg bg-status-alert-bg p-3 text-status-alert">{error}</p>}
+    {number>1 && workspace.initial_feedback.length>0 && <details className="space-y-2 rounded-lg bg-white p-4">
+      <summary className="cursor-pointer font-semibold">來源輪回饋與送件時的回覆</summary>
+      {workspace.initial_feedback.map(item=><article className="border-t border-black-200 py-2" key={item.id}>
+        <strong>{item.criterion}</strong><p>{item.body}</p>
+        {item.responses.map((body,index)=><p className="mt-1 text-black-700" key={index}>回覆：{body}</p>)}
+      </article>)}
+    </details>}
     <ReviewWorkspace workspace={workspace}>{workspace.rubric ? isFinal ? <WorkflowFinalForm rubric={workspace.rubric} value={final} feedback={workspace.initial_feedback} disabled={locked || working} onChange={value => { setFinal(value); setDirty(true); setNotice(''); }} /> : <WorkflowInitialForm rubric={workspace.rubric} value={initial} disabled={locked || working} onChange={value => { setInitial(value); setDirty(true); setNotice(''); }} /> : <p>這個任務還沒有採用的驗收標準，請聯絡教案組。</p>}</ReviewWorkspace>
     <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-black-200 bg-white p-4 shadow-lg"><p role="status" className="mr-auto text-[13px] text-black-700">{dirty ? '有未儲存的變更' : notice || (submitted ? '已完成' : workspace.my_submission || workspace.my_record ? '已暫存' : '尚未儲存')}</p><button className={BTN} disabled={working} onClick={() => navigate(back)}>關閉</button>{!locked && <>{!submitted && <button className={BTN} disabled={working} onClick={() => void save(false)}>暫存</button>}<button className={BTN_PRIMARY} disabled={working || !workspace.rubric} onClick={() => { const message = validate(); if (message) setError(message); else setConfirm(true); }}>{submitted ? '更新結果' : `完成${isFinal ? '總驗' : '初驗'}`}</button></>}</div>
     <Dialog open={confirm} onClose={() => setConfirm(false)} busy={working} title={`${submitted ? '更新' : '完成'}這份${isFinal ? '總驗' : '初驗'}？`} size="sm" footer={<><button className={BTN} disabled={working} onClick={() => setConfirm(false)}>返回檢查</button><button className={BTN_PRIMARY} disabled={working} onClick={() => void save(true)}>{submitted ? '更新結果' : '確認完成'}</button></>}>

@@ -13,11 +13,21 @@ export function RolePairEditor({ value, onChange, families, disabled = false }: 
       <button type="button" disabled={disabled} onClick={() => onChange([...value, { family_id: '', role: '' }])} className="inline-flex items-center gap-1 text-[12px] font-medium text-primary-900 hover:underline disabled:opacity-50"><Plus size={14} aria-hidden />新增角色</button>
     </legend>
     {value.map((pair, index) => <div key={index} className="flex items-center gap-2">
-      <select aria-label={`角色 ${index + 1} 的家別`} className={MEMBER_INPUT} value={pair.family_id ?? ''} disabled={disabled} onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, family_id: event.target.value } : item))}>
-        <option value="">{pair.role === 'leader' ? '全團' : '家別'}</option>{families.map((family) => <option key={family.id} value={family.id}>{family.name}</option>)}
+      <select aria-label={'角色 '+(index+1)} className={MEMBER_INPUT} value={pair.role} disabled={disabled}
+        onChange={event => {
+          const role=event.target.value;
+          onChange(value.map((item,i)=>i===index?{role,family_id:role==='leader'?null:item.family_id??''}:item));
+        }}>
+        <option value="">選擇角色</option>
+        {ROLE_OPTIONS.map(role=><option key={role.value} value={role.value}>{role.label}</option>)}
       </select>
-      <select aria-label={`角色 ${index + 1}`} className={MEMBER_INPUT} value={pair.role} disabled={disabled} onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, role: event.target.value } : item))}>
-        <option value="">角色</option>{ROLE_OPTIONS.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+      <select aria-label={'角色 '+(index+1)+' 的家別'} className={MEMBER_INPUT} value={pair.family_id??''}
+        disabled={disabled || !pair.role || pair.role==='leader'}
+        onChange={event=>onChange(value.map((item,i)=>i===index?{...item,family_id:event.target.value}:item))}>
+        {pair.role==='leader'?<option value="">團本</option>:<>
+          <option value="">選擇家別</option>
+          {families.map(family=><option key={family.id} value={family.id}>{family.name}</option>)}
+        </>}
       </select>
       {value.length > 1 && <button type="button" disabled={disabled} aria-label={`移除角色 ${index + 1}`} onClick={() => onChange(value.filter((_, i) => i !== index))} className="shrink-0 rounded p-1 text-black-500 hover:bg-black-100"><X size={15} /></button>}
     </div>)}

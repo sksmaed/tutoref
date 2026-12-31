@@ -24,7 +24,7 @@ src/
 │   ├── plans/likes/        # 已收藏教案
 │   ├── plans/[id]/edit/    # 教案編輯
 │   ├── upload/             # 上傳流程
-│   ├── account/            # 設定（基本資訊、教案組長專用期別管理）
+│   ├── account/            # 設定（基本資訊、管理帳號開期、教案組長設定時程）
 │   ├── review/             # 教案驗收：family/（家內教案）、tasks/（我的驗收任務＋工作區 [jobId]）
 │   └── admin/              # review/（本期驗收管理）、members/、plans/、rubric/
 ├── features/       # 依領域劃分的功能模組（元件 + hooks + helpers 就近放）
@@ -58,7 +58,7 @@ src/
   登入、忘記密碼、重設密碼頁不套側欄（`ClientLayoutWrapper.tsx` 的 `BARE_PREFIXES`）。
 - **側欄項目一律寫在 `components/layout/nav-config.ts`**：分組、連結、作用中判斷、顯示條件都在這裡；
   顯示條件只看 `useTermContext().capabilities`（後端算好，前端只做 `includes()`），只是藏入口，真正的擋在後端。
-  「教案驗收」分組需 `review.access`（本期有效家長 / 撰寫者 / 驗收者 / 教案組長）；「團本管理」分組需 `organization.manage`（本期有效教案組長）。分組內各項仍需原本的操作能力。
+  「教案驗收」分組需 `review.access`（本期有效家長 / 撰寫者 / 驗收者 / 教案組長）；「團本管理」分組需 `organization.manage`（管理帳號或本期有效教案組長）。分組內各項仍需原本的操作能力。
 - **現行路由**（舊網址由 `next.config.ts` 的 `redirects()` 轉址）：
 
   | 側欄 | 路由 | 顯示條件 |
@@ -76,11 +76,11 @@ src/
   帳號選單已移到側欄底部，PageHead 右側供頁面操作使用，不要自己另寫標題列。
 - **狀態放網址**：分頁、輪次（`?round=`）、檢視（`?view=`）都放 query，方便互相貼連結。
 
-- **設定頁 `/account`**：所有登入帳號都有基本資訊（名稱可編輯、信箱唯讀）；期別管理需 `organization.manage`，包含實際教案／團員統計、開期與成功提示。開期只填兩位數年份、冬／夏及「新的一期我來啦！」。成功後停留設定頁；成員設定與授權由成員管理接續操作。此輪以桌面版為開發及驗收範圍。
+- **設定頁 `/account`**：所有登入帳號都有基本資訊（名稱可編輯、信箱唯讀）；開期需管理帳號的 `term.start`，後端推算下一期，確認畫面顯示正式標準與未完成驗收提醒。完整輸入「新的一期我來啦！」才能開期。新期只沿用正式標準，成員與時程重新設定。教案組長可用 `schedule.manage` 編輯四項截止時間。成功後停留設定頁；成員設定與授權由成員管理接續操作。此輪以桌面版為開發及驗收範圍。
 
 - **教案檢索桌面版**：搜尋結果依序為家別、期數、類別、教案名稱、撰寫者、查看、收藏；預設期數由新到舊，保留其他排序。名稱下的灰色標籤僅顯示 API 已回傳的 `hashtags`；現有 dev 以文字 LLM 生成，VLM 讀圖、重跑與補標留待使用者確認。搜尋失敗須顯示重試，不得當成查無結果。
 
-- **成員管理 `/admin/members`**：僅 `organization.manage`。使用 `services/members.ts` 的 roster API；一人可有跨家的多組角色。個別新增與五家 Excel 匯入都先建立「未認領」名單，確認後排授權信；寄出或既有系統帳號都不代表啟用。`/claim-invitation` 需有效郵件連結、登入及再次輸入目前帳號信箱，成功後 reload context。預覽只讀五個指定分頁；家長→家長、舊生／新生→撰寫者、老骨頭→驗收者，其他職務待指定。預覽不能寄信或授權。
+- **成員管理 `/admin/members`**：僅 `organization.manage`。使用 `services/members.ts` 的 roster API；一人可有跨家的多組角色。教案組長固定為團本（family_id 為 null），其餘角色須選實際家別。個別新增與五家 Excel 匯入都先建立「未認領」名單，確認後排授權信；寄出或既有系統帳號都不代表啟用。`/claim-invitation` 需有效郵件連結、登入及再次輸入目前帳號信箱，成功後 reload context。預覽只讀五個指定分頁；家長→家長、舊生／新生→撰寫者、老骨頭→驗收者，其他職務待指定。預覽不能寄信或授權。
 
 ## 常用指令
 
@@ -110,4 +110,15 @@ npm run lint         # ESLint
 ## Commit / PR
 
 - Commit 訊息用 conventional commits（`feat:`、`fix:`、`refactor:`……），現有歷史為準。
-- 分支開自 `main`，PR 目標也是 `main`。
+- Tutoref 里程碑分支開自 `dev/mvp-review-tp-workflow`，PR 目標亦同。
+
+## Tutoref 里程碑固定開發流程
+
+1. 在 /workspace 確認工作目錄、README.md、前後端 AGENTS.md、各 repo 分支、commit 與未提交修改。缺少指定目錄就停止。唯讀比對 tutoref_design/main 與遠端，必要時在暫存目錄讀取最新版本，不修改設計 repo 或 master prototype。
+2. 從對應的 docs/examples 交付包與 prototype/master/ACCEPTANCE.md 開始，核對 docs/features、相依規格及 master 畫面。依已確認規則開發，保留已合併的 Milestone 1 行為，列出 Baseline、Open 與衝突。
+3. 以最新 dev/mvp-review-tp-workflow 盤點差異。先 fetch 檢查兩邊是否包含最新 dev，回報落後與衝突，不自行改寫歷史。
+4. 列出優先順序、影響範圍、風險及分段提交計畫。保留使用者修改，僅依授權切分支、merge、rebase、commit、push、開 PR 或部署。
+5. 對齊 API、權限、資料表、回填及復原方式。保留 PostgreSQL、Elasticsearch、附件和帳號，套用 migration 前備份與檢查計畫，禁止初始化或清除 Volume。
+6. 後端先實作並執行工程檢查。pytest 使用獨立測試資料庫、MEDIA_ROOT、記憶體郵件與隔離的外部服務，不操作真實資料。
+7. 前端依 API 與 master 實作，依序通過 tsc --noEmit、next build。
+8. 開發交付使用 /workspace/environment/env.sh 和 start.sh。確認現有程序指向正確工作樹，必要時只重啟本專案的前後端，驗證 localhost:3000 和 8004，回報版本與限制。測試案例走查及 UIUX 驗收另行交接，不發布含私人資料的快照。
