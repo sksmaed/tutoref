@@ -30,10 +30,11 @@ export const RoundTabs: React.FC = () => {
     (next: Round) => {
       const params = new URLSearchParams(searchParams?.toString() ?? '');
       params.set('round', next);
+      params.delete('cycle');
       router.replace(`${pathname}?${params.toString()}`);
     },
     [pathname, router, searchParams]
   );
 
-  return <Tab tabs={ROUND_TABS} active={round} onChange={handleChange} />;
+  return <Tab tabs={ROUND_TABS} active={round} onChange={handleChange} variant="compact" className="mb-4" />;
 };

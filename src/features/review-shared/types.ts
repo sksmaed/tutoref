@@ -4,11 +4,17 @@ export type Round = 'initial' | 'final';
 
 /** 後端算好的能力字串，前端只做 includes()，不自己推導。 */
 export type Capability =
+  | 'term.start'
+  | 'result.unlock'
+  | 'schedule.manage'
   | 'admin.enter'
   | 'announcement.publish'
   | 'audit.view'
   | 'family.submit'
+  | 'organization.manage'
   | 'plan.author'
+  | 'plan.current_author'
+  | 'review.access'
   | 'review.manage'
   | 'review.submit'
   | 'rubric.manage';
@@ -25,11 +31,12 @@ export interface TermOut {
 export interface MembershipOut {
   family_id: string;
   family_name: string;
+  can_submit?: boolean;
+  can_upload?: boolean;
 }
 
 export interface RoleOut {
   role: string;
-  scope_type: string;
   family_id?: string | null;
   family_name?: string | null;
 }
@@ -43,7 +50,6 @@ export interface PolicyOut {
   reviewer_anonymous_to_author: boolean;
   leader_can_edit_rubric: boolean;
   leader_can_view_audit: boolean;
-  leader_can_unlock_result: boolean;
   leader_can_edit_schedule: boolean;
   leader_can_reopen_submission: boolean;
   coauthor_can_edit: boolean;
@@ -52,6 +58,8 @@ export interface PolicyOut {
   final_reuses_initial_reviewers: boolean;
   reviewer_can_edit_after_submit: boolean;
   show_live_score_to_reviewer: boolean;
+  upload_locked?: boolean;
+  upload_lock_changed_at?: string | null;
 }
 
 export interface StageStateOut {
@@ -69,6 +77,7 @@ export interface StageStatesOut {
 export interface TermContext {
   current_term?: TermOut | null;
   membership?: MembershipOut | null;
+  memberships?: MembershipOut[];
   roles: RoleOut[];
   capabilities: Capability[];
   policy?: PolicyOut | null;

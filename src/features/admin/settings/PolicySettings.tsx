@@ -11,10 +11,8 @@ const POLICY_LABELS: { key: string; label: string; hint?: string }[] = [
   { key: 'parent_can_see_raw_score', label: '家長可看到原始分數' },
   { key: 'show_live_score_to_reviewer', label: 'Reviewer 表單顯示試算分數' },
   { key: 'reviewer_can_edit_after_submit', label: 'Reviewer 提交後可修改' },
-  { key: 'leader_can_edit_schedule', label: '組長可編輯時程' },
   { key: 'leader_can_edit_rubric', label: '組長可編輯驗收標準' },
   { key: 'leader_can_view_audit', label: '組長可看稽核紀錄' },
-  { key: 'leader_can_unlock_result', label: '組長可解鎖結果' },
   { key: 'leader_can_reopen_submission', label: '組長可重開送件' },
   { key: 'coauthor_can_edit', label: '共同作者可編輯' },
   { key: 'coauthor_can_delete', label: '共同作者可刪除' },
@@ -32,7 +30,7 @@ export const PolicySettings: React.FC<PolicySettingsProps> = ({ policy, saving, 
   if (!policy) return null;
 
   return (
-    <section className="mt-4 rounded-lg bg-white px-5 py-4 shadow-[2px_2px_10px_0px_rgba(0,0,0,0.1)]">
+    <section className="mt-6 border-t border-black-200 pt-5">
       <h3 className="font-['Noto_Sans_TC'] text-[16px] font-bold text-black-900">本期規則</h3>
       <p className="mt-1 font-['Noto_Sans_TC'] text-[13px] text-black-700">
         這些開關決定各角色看得到什麼、能做什麼。後端會依同一份設定過濾資料，不是只藏 UI。

@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S5 新增成員、通訊錄匯入與授權認領</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Milestone 1 UI 方案原型：只沿用 tutoref/src/app/globals.css 的色票與 lib/*-styles.ts 的尺寸，不新增品牌色。 */
+:root {
+  --p100: #fef7f1; --p300: #fbcf9e; --p700: #f1994a; --p900: #ed7a13;
+  --s100: #f4f7f0; --s700: #728a47;
+  --b100: #f1f1f1; --b200: #d4d4d4; --b300: #b8b8b8; --b400: #9c9c9c; --b500: #808080; --b700: #474747; --b900: #0d0d0d;
+  --idle: var(--b400); --idle-bg: var(--b100);
+  --active: var(--p900); --active-bg: var(--p100);
+  --done: var(--s700); --done-bg: var(--s100);
+  --alert: #c85f5f; --alert-bg: #faf0f0;
+  --locked: var(--b500); --locked-bg: var(--b100);
+  --info: #6392b5; --info-bg: #edf4fb;
+  --cat-nature: #728a47; --cat-social: #f1994a; --cat-general: #7f478a; --cat-info: #6392b5; --cat-art: #c85f5f;
+  --font: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font); color: var(--b900); background: var(--b100); font-size: 14px; line-height: 1.55; }
+a { color: var(--p900); }
+
+/* ---------- 文件外框（說明區，不是原型本體） ---------- */
+.doc { max-width: 1260px; margin: 0 auto; padding: 28px 16px 80px; }
+.crumb { font-size: 12px; color: var(--b500); margin-bottom: 6px; }
+.crumb a { color: var(--b500); text-decoration: none; }
+.crumb a:hover { color: var(--p900); }
+.doc h1 { font-size: 24px; margin: 0 0 6px; }
+.doc .lead { color: var(--b700); font-size: 14px; margin: 0 0 18px; max-width: 900px; }
+.panel { background: #fff; border: 1px solid var(--b200); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.045); padding: 18px 20px; margin-bottom: 16px; }
+.panel h2 { font-size: 16px; margin: 0 0 8px; }
+.panel h3 { font-size: 14px; margin: 14px 0 6px; }
+.panel p, .panel li { font-size: 14px; color: var(--b700); }
+.panel ul { margin: 6px 0 0; padding-left: 20px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+.issue-ref { display: inline-block; font-size: 12px; color: var(--alert); background: var(--alert-bg); border-radius: 6px; padding: 0 6px; margin: 0 2px; }
+.decide { border-left: 3px solid var(--p900); background: var(--p100); padding: 10px 14px; border-radius: 0 8px 8px 0; margin-top: 10px; font-size: 13px; color: var(--b700); }
+
+.opt-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0 14px; }
+.opt-tab { cursor: pointer; border: 1px solid var(--b200); background: #fff; border-radius: 10px; padding: 10px 14px; font: inherit; font-weight: 700; color: var(--b900); display: inline-flex; gap: 8px; align-items: center; }
+.opt-tab:hover { border-color: var(--b300); }
+.opt-tab.on { border-color: var(--p900); background: var(--p100); color: var(--p900); }
+.opt-tab .rec { font-size: 11px; font-weight: 700; color: #fff; background: var(--p900); border-radius: 6px; padding: 1px 6px; }
+.opt-tab .rec.codex { background: var(--b700); }
+.opt { display: none; }
+.opt.on { display: block; }
+.opt-meta { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+@media (max-width: 960px) { .opt-meta { grid-template-columns: 1fr; } }
+.opt-meta .panel { margin: 0; }
+.opt-meta h3 { margin-top: 0; }
+.pros li::marker { color: var(--s700); }
+.cons li::marker { color: var(--alert); }
+.verdict { font-size: 13px; color: var(--b700); background: #fff; border: 1px dashed var(--b300); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+.verdict b { color: var(--b900); }
+
+.stage { overflow-x: auto; padding-bottom: 6px; }
+.stage-cap { font-size: 12px; color: var(--b500); margin: 6px 2px 10px; }
+.pager { display: flex; justify-content: space-between; margin-top: 26px; font-size: 14px; }
+.pager a { text-decoration: none; font-weight: 700; }
+
+/* ---------- 原型：AppShell ---------- */
+.frame { position: relative; width: 1180px; min-height: 660px; display: flex; background: var(--b100); border: 1px solid var(--b200); border-radius: 14px; overflow: hidden; }
+.frame.tall { min-height: 780px; }
+.sb { width: 206px; margin: 20px 0 20px 20px; flex-shrink: 0; background: #fff; border-radius: 10px; box-shadow: 0 5px 16px rgba(0,0,0,.08); padding: 18px 16px; display: flex; flex-direction: column; }
+.sb .logo { font-size: 19px; font-weight: 700; letter-spacing: .5px; padding: 0 8px 16px; border-bottom: 1px solid var(--b100); margin-bottom: 8px; }
+.sb .logo span { color: var(--p900); }
+.sb .grp { font-size: 12px; color: var(--b400); padding: 12px 8px 5px; }
+.sb .it { display: flex; gap: 8px; align-items: center; border-radius: 7px; padding: 8px 9px; font-size: 15px; font-weight: 500; margin: 2px 0; }
+.sb .it i { width: 14px; height: 14px; border: 1.5px solid var(--b500); border-radius: 4px; display: inline-block; }
+.sb .it.on { background: var(--p100); color: var(--b900); }
+.sb .it.on i { border-color: var(--p900); }
+.sb .it .new { margin-left: auto; font-size: 10px; font-weight: 700; color: var(--p900); background: var(--p100); border: 1px solid var(--p300); border-radius: 6px; padding: 0 5px; }
+.sb .spacer { flex: 1; }
+.sb .me { border-top: 1px solid var(--b100); padding: 14px 8px 0; display: flex; gap: 10px; align-items: center; }
+.sb .me .av { width: 29px; height: 29px; border-radius: 50%; background: var(--b200); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; color: var(--b700); }
+.sb .me b { display: block; font-size: 12px; }
+.sb .me small { display: block; font-size: 10px; color: var(--b400); }
+/* .main 不設 position，讓彈窗遮罩與抽屜以整個 .frame 為範圍（正式站的 Dialog 會連側欄一起蓋住）。 */
+.main { flex: 1; min-width: 0; padding: 20px 34px 40px 34px; }
+.userbtn { position: absolute; right: 24px; top: 20px; width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 1px solid var(--b200); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; box-shadow: 0 3px 10px rgba(0,0,0,.05); }
+.ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding-right: 64px; margin-bottom: 22px; }
+.ph h1 { font-size: 21px; font-weight: 700; margin: 0; line-height: 1.5; }
+.ph .sub { font-size: 13px; color: var(--b500); margin-top: 2px; }
+.ph .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- 原型：元件 ---------- */
+.card { background: #fff; border: 1px solid var(--b200); border-radius: 10px; box-shadow: 0 3px 12px rgba(0,0,0,.045); padding: 20px; }
+.card + .card { margin-top: 14px; }
+.card .ct { font-size: 15px; font-weight: 700; }
+.card .cd { font-size: 12px; color: var(--b500); margin-top: 3px; line-height: 1.55; }
+.card-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.metric { background: #fff; border: 1px solid var(--b200); border-radius: 10px; padding: 16px 18px; box-shadow: 0 3px 12px rgba(0,0,0,.045); }
+.metric small { font-size: 12px; color: var(--b500); }
+.metric b { display: block; font-size: 28px; font-weight: 800; line-height: 1.2; margin: 3px 0; }
+.metric span { font-size: 12px; color: var(--b500); }
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.metrics.three { grid-template-columns: repeat(3, 1fr); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border-radius: 10px; border: 1px solid var(--b200); background: #fff; color: var(--b900); padding: 9px 13px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: default; }
+.btn.primary { background: var(--p900); border-color: var(--p900); color: #fff; }
+.btn.danger { background: #fff; border-color: var(--alert-bg); color: var(--alert); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--b700); }
+.btn.sm { border-radius: 8px; padding: 6px 9px; font-size: 12px; }
+.btn[disabled] { opacity: .5; }
+.link { color: var(--p900); font-weight: 700; text-decoration: none; }
+.link-file { display: inline-flex; gap: 5px; align-items: center; color: var(--p900); font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.link-file::before { content: ''; width: 11px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; display: inline-block; }
+
+.chip { display: inline-flex; align-items: center; border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 500; white-space: nowrap; line-height: 1.5; }
+.chip.idle { background: var(--idle-bg); color: var(--idle); }
+.chip.active { background: var(--active-bg); color: var(--active); }
+.chip.done { background: var(--done-bg); color: var(--done); }
+.chip.alert { background: var(--alert-bg); color: var(--alert); }
+.chip.locked { background: var(--locked-bg); color: var(--locked); }
+.chip.info { background: var(--info-bg); color: var(--info); }
+.role { display: inline-flex; border-radius: 6px; background: var(--b100); color: var(--b700); font-size: 12px; padding: 1px 7px; margin: 1px 3px 1px 0; white-space: nowrap; }
+.variant { display: inline-flex; font-size: 11px; font-weight: 700; color: var(--b700); background: var(--b100); border: 1px solid var(--b200); border-radius: 6px; padding: 0 6px; margin-left: 4px; }
+.tag { display: inline-flex; gap: 4px; align-items: center; border-radius: 999px; border: 1px solid var(--p300); background: var(--p100); color: var(--p900); font-size: 12px; font-weight: 700; padding: 2px 9px; white-space: nowrap; }
+.tag .x { color: var(--b500); font-weight: 400; }
+
+/* 與 lib/table-styles.ts 的 TABLE_WRAP 相同：容器可橫向捲動 */
+.tbl { overflow-x: auto; border: 1px solid var(--b200); border-radius: 10px; background: #fff; box-shadow: 0 3px 12px rgba(0,0,0,.045); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { background: var(--p100); text-align: left; font-size: 13px; font-weight: 700; padding: 13px 14px; border-bottom: 1px solid var(--b100); white-space: nowrap; }
+.tbl td { padding: 13px 14px; border-bottom: 1px solid var(--b100); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.hl td { background: rgba(254,247,241,.6); }
+.tbl tr.sel td { background: var(--p100); }
+.tbl td small, .tbl th small { display: block; font-size: 12px; color: var(--b500); font-weight: 400; }
+.tbl .cb { width: 42px; text-align: center; }
+.tbl tr.group td { background: #fafafa; font-size: 12px; font-weight: 700; color: var(--b700); padding: 7px 14px; }
+.tbl.clickable tbody tr:not(.group) { cursor: pointer; }
+.box { width: 15px; height: 15px; border: 1.5px solid var(--b300); border-radius: 4px; display: inline-block; vertical-align: middle; background: #fff; }
+.box.on { background: var(--p900); border-color: var(--p900); position: relative; }
+.box.on::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.box.mixed { background: var(--p900); border-color: var(--p900); position: relative; }
+.box.mixed::after { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 2px; background: #fff; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--b200); margin-bottom: 18px; }
+.tabs span { padding: 10px 16px; font-size: 15px; font-weight: 700; color: var(--b500); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.tabs span.on { color: var(--p900); border-color: var(--p900); }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: #fff; border: 1px solid var(--b200); }
+.seg span { padding: 6px 12px; border-radius: 7px; font-size: 14px; font-weight: 700; color: var(--b700); }
+.seg span.on { background: var(--p900); color: #fff; }
+
+.bulk { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--p300); background: var(--p100); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; color: var(--b700); }
+.bulk b { color: var(--b900); }
+.banner { border-radius: 8px; border: 1px solid; padding: 12px 16px; margin-bottom: 14px; }
+.banner b { display: block; font-size: 15px; }
+.banner p { margin: 3px 0 0; font-size: 14px; }
+.banner.locked { background: var(--locked-bg); border-color: var(--b200); color: var(--b700); }
+.banner.active { background: var(--active-bg); border-color: var(--p300); color: var(--b900); }
+.banner.alert { background: var(--alert-bg); border-color: #efcfcf; color: var(--alert); }
+.banner.done { background: var(--done-bg); border-color: #dbe4cf; color: var(--b900); }
+.banner.info { background: var(--info-bg); border-color: #cfe0ef; color: var(--b900); }
+
+.ctl { border: 1px solid var(--b200); background: #fff; border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 14px; color: var(--b900); display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.ctl.ph { color: var(--b400); }
+.ctl.search-placeholder { color: var(--b400); }
+.ctl.sel::after { content: '▾'; margin-left: auto; color: var(--b500); font-size: 12px; padding-left: 8px; }
+.ctl.req { border-color: var(--p700); }
+.ctl.full { width: 100%; }
+.ctl.dis { background: var(--b100); color: var(--b500); }
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar .grow { flex: 1; min-width: 220px; }
+.flabel { display: block; font-size: 12px; font-weight: 700; color: var(--b700); margin-bottom: 6px; }
+.fhint { display: block; font-size: 12px; color: var(--b500); margin-top: 5px; }
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fgrid .span2 { grid-column: span 2; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { border: 1px solid var(--b200); border-radius: 999px; padding: 4px 11px; font-size: 13px; background: #fff; color: var(--b700); white-space: nowrap; }
+.pill.on { border-color: var(--p900); background: var(--p100); color: var(--p900); font-weight: 700; }
+.pill.dis { color: var(--b400); background: var(--b100); }
+.radio { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin-right: 14px; }
+.radio i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--b300); display: inline-block; background: #fff; }
+.radio.on i { border: 5px solid var(--p900); }
+.check { display: inline-flex; gap: 7px; align-items: center; font-size: 14px; margin-right: 14px; white-space: nowrap; }
+.kv { display: grid; grid-template-columns: 110px 1fr; gap: 9px 16px; font-size: 14px; margin: 0; }
+.kv dt { color: var(--b500); }
+.kv dd { margin: 0; font-weight: 500; }
+.muted { color: var(--b500); }
+.small { font-size: 12px; }
+.alert-text { color: var(--alert); }
+.ok-text { color: var(--s700); }
+.row { display: flex; gap: 10px; align-items: center; }
+.row.between { justify-content: space-between; }
+.stack > * + * { margin-top: 12px; }
+.hr { height: 1px; background: var(--b100); margin: 14px 0; }
+.steps { display: flex; gap: 8px; margin-bottom: 16px; }
+.steps span { flex: 1; font-size: 12px; font-weight: 700; color: var(--b400); border-top: 3px solid var(--b200); padding-top: 6px; }
+.steps span.on { color: var(--p900); border-color: var(--p900); }
+.steps span.done { color: var(--s700); border-color: var(--s700); }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { position: relative; padding: 0 0 14px 22px; }
+.timeline li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--p900); }
+.timeline li::after { content: ''; position: absolute; left: 8px; top: 18px; bottom: 2px; width: 1px; background: var(--b200); }
+.timeline li:last-child::after { display: none; }
+.timeline small { display: block; font-size: 12px; color: var(--b500); }
+.drop { border: 1.5px dashed var(--b300); border-radius: 12px; background: #fff; padding: 20px; text-align: center; color: var(--p900); font-weight: 700; font-size: 14px; }
+.drop small { display: block; color: var(--b500); font-weight: 400; font-size: 12px; margin-top: 4px; }
+.drop.filled { border-style: solid; border-color: var(--p300); background: var(--p100); color: var(--b900); text-align: left; }
+.drop.off { color: var(--b400); background: var(--b100); }
+.pdf { background: #fff; border: 1px solid var(--b200); border-radius: 8px; height: 100%; min-height: 380px; padding: 14px; font-size: 11px; color: var(--b500); }
+.pdf .ln { height: 7px; background: var(--b100); border-radius: 3px; margin: 7px 0; }
+.pdf .ln.w6 { width: 60%; } .pdf .ln.w8 { width: 80%; } .pdf .ln.w4 { width: 40%; }
+.cat { font-size: 13px; font-weight: 700; }
+.cat.nature { color: var(--cat-nature); } .cat.social { color: var(--cat-social); } .cat.general { color: var(--cat-general); } .cat.art { color: var(--cat-art); } .cat.info { color: var(--cat-info); }
+.diff { font-size: 13px; }
+.diff s { color: var(--b400); }
+.diff b { color: var(--p900); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--b300); margin-right: 6px; }
+.dot.done { background: var(--s700); } .dot.alert { background: var(--alert); } .dot.active { background: var(--p900); }
+
+/* ---------- 原型：覆蓋層 ---------- */
+.scrim { position: absolute; inset: 0; background: rgba(13,13,13,.4); display: flex; align-items: center; justify-content: center; padding: 30px; z-index: 5; }
+.scrim.light { background: rgba(13,13,13,.25); }
+.dialog { background: #fff; border-radius: 18px; box-shadow: 0 24px 90px rgba(0,0,0,.25); width: 760px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+/* 與 components/ui/Dialog.tsx 的 SIZE_CLASS 相同：sm 500、md 760、lg 1040 */
+.dialog.md { width: 760px; } .dialog.lg { width: 1040px; } .dialog.sm { width: 500px; }
+.dialog .dh { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; border-bottom: 1px solid var(--b200); padding: 18px 20px; }
+.dialog .dh small { display: block; font-size: 12px; color: var(--b500); }
+.dialog .dh b { display: block; font-size: 17px; }
+.dialog .dh .x { font-size: 22px; color: var(--b500); line-height: 1; }
+.dialog .db { padding: 20px; overflow: auto; }
+.dialog .df { border-top: 1px solid var(--b200); padding: 14px 20px; display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+.dialog .df .left { margin-right: auto; font-size: 12px; color: var(--b500); }
+/* 與 components/ui/Drawer.tsx 相同：寬 min(620px, 92vw)，底下有半透明遮罩 */
+.frame:has(.drawer)::before { content: ''; position: absolute; inset: 0; background: rgba(13,13,13,.25); z-index: 5; }
+.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 620px; background: #fff; border-left: 1px solid var(--b200); box-shadow: -20px 0 60px rgba(0,0,0,.12); z-index: 6; display: flex; flex-direction: column; }
+.drawer .dh { border-bottom: 1px solid var(--b200); padding: 18px 20px; display: flex; justify-content: space-between; align-items: flex-start; }
+.drawer .dh small { display: block; font-size: 12px; color: var(--b500); }
+.drawer .dh b { font-size: 18px; }
+.drawer .db { padding: 20px; overflow: auto; flex: 1; }
+.drawer .df { border-top: 1px solid var(--b200); padding: 14px 20px; display: flex; gap: 8px; justify-content: flex-end; }
+.menu { position: absolute; right: 24px; top: 66px; width: 220px; background: #fff; border: 1px solid var(--b200); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.12); padding: 8px; z-index: 4; font-size: 14px; }
+.menu .who { padding: 8px 10px 10px; border-bottom: 1px solid var(--b100); margin-bottom: 4px; }
+.menu .who b { display: block; }
+.menu .who small { color: var(--b500); font-size: 12px; }
+.menu .mi { padding: 8px 10px; border-radius: 8px; }
+.menu .mi.on { background: var(--p100); color: var(--p900); font-weight: 700; }
+/* 原型上的編號標記；說明寫在原型下方的 .legend，避免遮住畫面。 */
+.pin { position: absolute; z-index: 9; width: 22px; height: 22px; border-radius: 50%; background: var(--b900); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(0,0,0,.25); }
+.legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--b700); }
+.legend li { display: flex; gap: 6px; align-items: center; }
+.legend b { width: 20px; height: 20px; border-radius: 50%; background: var(--b900); color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+[hidden] { display: none !important; }
+#assignment-frame button, #assignment-frame input { cursor: pointer; }
+button.pill { font-family: var(--font); cursor: pointer; }
+button.pill:focus-visible { outline: 2px solid var(--p900); outline-offset: 2px; }
+.preview-list { max-height: 360px; overflow: auto; }
+.preview-list thead th { position: sticky; top: 0; z-index: 1; }
+.preview-list:focus-visible { outline: 2px solid var(--p900); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="crumb"><a href="index.html">Milestone 1 UI 方案</a> ／ S5</div>
+  <h1>S5｜新增成員、通訊錄匯入與授權認領</h1>
+  <p class="lead">採用方案 C，整合原 S2.5：單人新增或批量匯入 → 預覽並儲存 → 在連續彈窗中選人、分批指派權限 → 統一寄送授權信 → 本人選擇帳號連結認領。</p>
+  <div class="panel">
+    <h2>User story</h2>
+    <p>身為組長，我希望能單人新增或批量匯入通訊錄，預覽確認儲存後，在連續彈窗中依家別選取一位或多位成員、指派不同權限。每批儲存後回到選人彈窗繼續設定，最後統一確認本次全部成員的家別、角色與通知信箱並寄信，讓成員自行選擇帳號登入、確認連結認領後完成啟用。</p>
+    <div class="decide">新增／匯入 → 預覽並儲存 → 選人彈窗 ⇄ 指派權限彈窗（可分批、單獨設定）→ 本次完整名單寄信確認彈窗 → 統一寄出授權信 → 成員登入並認領 → 已啟用</div>
+    <p class="muted small">桌機 UI 原型：可切換新增方式、預覽、儲存至示意名單、選取成員、指派角色及模擬寄信。通訊錄使用內建 xlsx 示意資料，不會讀取真實檔案、寫入正式資料、寄信或登入；重新整理會還原。</p>
+  </div>
+
+
+  <div class="opt-tabs"><button class="opt-tab on" data-opt="C">方案 C｜單人／批量匯入＋預覽＋授權認領</button></div>
+  <h2 style="font-size:18px;margin-top:28px" id="add-members">01｜新增成員：單人或批量匯入</h2>
+  <div class="stage"><div class="frame" style="min-height:520px">
+    <div class="sb" data-sb="leader" data-on="members"></div><div class="main">
+      <div class="userbtn">組</div><div class="ph"><div><h1>成員管理</h1><div class="sub">27 冬・新增成員</div></div></div>
+      <div class="scrim"><div class="dialog md"><div class="dh"><div><small>27 冬</small><b>新增成員</b></div></div><div class="db">
+        <div class="pills" style="margin-bottom:20px" aria-label="新增方式"><button type="button" class="pill on" id="single-tab" aria-pressed="true">單人新增</button><button type="button" class="pill" id="import-tab" aria-pressed="false">批量通訊錄匯入</button></div>
+        <form id="single-form">
+          <div class="fgrid"><label><span class="flabel">姓名</span><input class="ctl full" name="name" value="林小安" required></label><label><span class="flabel">通知信箱</span><input class="ctl full" name="email" type="email" value="lin.xiaoan@example.com" required></label><label class="span2"><span class="flabel">團內職務（可輸入）</span><input class="ctl full" name="duty" value="團員" list="duty-options" required><datalist id="duty-options"><option value="團員"><option value="家長"><option value="副組長"><option value="總務"><option value="隊輔"></datalist></label></div>
+          <span class="flabel" style="margin-top:16px">家別（可複選）</span><div class="pills" id="single-families"><button type="button" class="pill" data-single-family="加拿" aria-pressed="false">加拿</button><button type="button" class="pill" data-single-family="初來" aria-pressed="false">初來</button><button type="button" class="pill" data-single-family="新武" aria-pressed="false">新武</button><button type="button" class="pill" data-single-family="霧鹿" aria-pressed="false">霧鹿</button><button type="button" class="pill" data-single-family="利稻" aria-pressed="false">利稻</button><button type="button" class="pill on" data-single-family="電光" aria-pressed="true">電光</button></div>
+          <p id="single-error" class="small" role="alert" style="color:var(--alert)"></p>
+          <div style="margin-top:16px"><button class="btn primary" type="submit">預覽名單</button></div>
+        </form>
+        <div id="import-form" hidden>
+          <span class="flabel">通訊錄檔案（.xlsx）</span>
+          <div class="row"><input type="file" id="import-file" accept=".xlsx" hidden><button type="button" class="btn" id="choose-file">選擇 xlsx 檔案</button><button type="button" class="btn sm" id="use-demo-file">使用示意檔案</button><span id="file-name" class="muted small">尚未選擇檔案</span></div>
+          <p class="muted small">選檔後按「預覽名單」，下一步才顯示各家別及團員清單。此原型使用示意通訊錄內容。</p>
+          <div style="margin-top:16px"><button class="btn primary" type="button" id="preview-import" disabled>預覽名單</button></div>
+        </div>
+      </div></div></div>
+    </div>
+  </div></div>
+  <h2 style="font-size:18px;margin-top:28px" id="member-preview">02｜預覽名單，確認後儲存</h2>
+  <p class="stage-cap">以下直接展示「27冬通訊錄.xlsx」的 02 預覽畫面：六個家別、共 12 位團員。可點擊橢圓家別篩選查看名單，確認儲存後才會加入 03。</p>
+  <p class="stage-cap" id="preview-placeholder" hidden>在 01 填寫單人成員，或選擇通訊錄後按「預覽名單」，此處才會顯示各家別的團員資料。</p>
+  <div class="stage" id="preview-panel"><div class="frame tall">
+    <div class="sb" data-sb="leader" data-on="members"></div>
+    <div class="main">
+      <div class="userbtn">組</div>
+      <div class="ph"><div><h1>新增成員・預覽名單</h1><div class="sub">27 冬・確認姓名、通知信箱、團內職務與家別</div></div></div>
+      <div class="row" style="margin-bottom:20px" aria-label="新增成員流程"><span class="chip done">01 新增／匯入</span><span class="muted">→</span><span class="chip active" aria-current="step">02 預覽名單</span><span class="muted">→</span><span class="chip idle">03 批量指定角色</span><span class="muted">→</span><span class="chip idle">04 寄送授權</span></div>
+      <div class="card">
+    <div class="card-head"><div><div class="ct">新增成員預覽</div><div class="cd">依家別檢視整份名單，確認後一次儲存。</div></div><span class="chip idle">尚未儲存</span></div>
+    <p id="preview-summary" aria-live="polite"></p>
+    <div class="pills" style="margin-bottom:16px" id="preview-tabs" aria-label="預覽家別"></div>
+    <div class="tbl preview-list" tabindex="0" role="region" aria-label="預覽名單，可向下捲動查看"><table><thead><tr><th>姓名</th><th>通知信箱</th><th>團內職務</th><th>家別</th><th>檢查結果</th></tr></thead><tbody id="preview-rows"></tbody></table></div>
+    <p class="muted small">家別橢圓選項可切換檢視；「全部家別」依家別分組列出所有團員。確認儲存會包含整份預覽名單，篩選不會排除資料。缺少欄位、信箱格式錯誤或重複資料須先修正。確認前不加入名單；新成員儲存後角色保持空白，接著在 03 批量指派角色，不會建立帳號或寄信。</p>
+    <div class="row" style="justify-content:flex-end"><a class="btn" href="#add-members">返回修改</a><button class="btn primary" id="save-members" type="button">確認儲存，前往批量指派角色</button></div>
+      </div>
+    </div>
+  </div></div>
+  <h2 style="font-size:18px;margin-top:28px">03｜連續彈窗：選取成員 → 指派權限 → 統一寄信</h2>
+  <p class="stage-cap">02 確認儲存後，直接進入本次名單的指派彈窗。依家別或姓名找人，可勾選多人批量指派，或點單人的「指派權限」。儲存權限後回到同一份名單，繼續為其他人設定不同角色；全部完成後，再統一確認並寄出授權信。以下直接展示六個家別、12 位成員的選人畫面。</p>
+    <div class="stage" id="saved-members"><div class="frame tall" id="assignment-frame">
+      <div class="sb" data-sb="leader" data-on="members"></div>
+      <div class="main">
+        <div class="userbtn">組</div>
+        <div class="ph"><div><h1>成員管理</h1><div class="sub">27 冬・批量指定角色</div></div><div class="acts"><a class="btn primary" href="#add-members">＋ 新增成員</a></div></div>
+        <div class="card"><div class="ct">名單已準備好</div><p class="muted">在連續彈窗中為不同家別的成員設定角色，最後一次寄出授權信。</p><button type="button" class="btn primary" id="open-workflow">繼續指派與寄送授權</button></div>
+        <div class="scrim" id="chooser-modal">
+          <div class="dialog lg" role="dialog" aria-modal="true" aria-labelledby="chooser-title" tabindex="-1">
+            <div class="dh"><div><small>27 冬・新增成員</small><b id="chooser-title">選取成員，分批指派權限</b></div><button type="button" class="btn ghost sm" id="close-chooser" aria-label="暫停並關閉">×</button></div>
+            <div class="db">
+        <div class="row" style="margin-bottom:14px"><span class="chip active">1 選取成員</span><span class="muted">→</span><span class="chip idle">2 指派權限（可重複）</span><span class="muted">→</span><span class="chip idle">3 確認並寄信</span></div>
+        <p class="muted small">先選人，再點「指派權限」；每批可設定不同角色。跨家別的身份分列，可各自指定角色。</p>
+        <div class="toolbar">
+          <label class="grow"><input class="ctl full" id="member-search" type="search" placeholder="搜尋姓名或通知信箱" aria-label="搜尋本次成員"></label>
+          <label>家別 <select class="ctl" id="member-family"><option value="">全部家別</option></select></label>
+          <label>指派進度 <select class="ctl" id="member-progress"><option value="">全部</option><option value="missing">尚未指派</option><option value="ready">已指派</option></select></label>
+        </div>
+        <div class="row between" style="margin-bottom:12px">
+          <span class="muted small" id="workflow-progress" aria-live="polite"></span>
+          <span class="muted small" id="saved-count">共 12 筆身份／12 人</span>
+        </div>
+        <div class="bulk" id="assignment-bulk" hidden><span><b id="selection-count">已選 0 位成員</b></span><span class="row"><button type="button" class="btn sm" id="clear-selection">取消選取</button><button type="button" class="btn primary sm" id="edit-roles">指派權限</button></span></div>
+        <div class="tbl clickable" style="max-height:290px;overflow:auto"><table>
+          <thead><tr><th class="cb"><input type="checkbox" aria-label="全選目前篩選結果" id="select-all"></th><th>姓名</th><th>通知信箱</th><th>團內職務</th><th>家別</th><th>角色</th><th>狀態</th><th>操作</th></tr></thead>
+          <tbody id="saved-member-rows">
+<tr data-member="demo-writer@tutoref.tw"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 撰寫者小美"></td><td><b>撰寫者小美</b></td><td>demo-writer@tutoref.tw</td><td>團員</td><td>電光</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+<tr data-member="ming@example.com"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 林小明"></td><td><b>林小明</b></td><td>ming@example.com</td><td>家長</td><td>利稻</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+<tr data-member="hua@example.com"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 王小華"></td><td><b>王小華</b></td><td>hua@example.com</td><td>團員</td><td>新武</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+<tr data-member="yiqing@example.com"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 周以晴"></td><td><b>周以晴</b></td><td>yiqing@example.com</td><td>總務</td><td>加拿</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+<tr data-member="jiahao@example.com"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 張家豪"></td><td><b>張家豪</b></td><td>jiahao@example.com</td><td>團員</td><td>初來</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+<tr data-member="bohan@example.com"><td class="cb"><input type="checkbox" class="member-select" aria-label="選取 黃柏翰"></td><td><b>黃柏翰</b></td><td>bohan@example.com</td><td>隊輔</td><td>霧鹿</td><td aria-label="尚未指派權限"></td><td><span class="chip idle">未寄送</span></td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted small" id="chooser-feedback" aria-live="polite">可先選取全體指派「撰寫者」，再單獨替家長或驗收者調整權限。篩選不影響本次寄送名單。</p>
+            </div>
+            <div class="df"><button type="button" class="btn" id="pause-workflow">稍後繼續</button><button type="button" class="btn primary" id="send-authorization">下一步：確認全部成員並寄信</button></div>
+          </div>
+        </div>
+        <div class="scrim" id="roles-modal" hidden>
+          <div class="dialog md" role="dialog" aria-modal="true" aria-labelledby="roles-title" tabindex="-1">
+            <div class="dh"><div><small id="roles-targets"></small><b id="roles-title">指派權限</b></div><button type="button" class="btn ghost sm" id="close-roles" aria-label="返回選取成員">×</button></div>
+            <div class="db">
+              <span class="flabel">本次指派對象</span>
+              <div class="tbl" style="max-height:220px;overflow:auto;margin-bottom:20px"><table><thead><tr><th>成員</th><th>家別</th><th>目前角色</th></tr></thead><tbody id="role-target-rows"></tbody></table></div>
+              <span class="flabel">系統角色（可複選）</span>
+              <div class="pills" id="role-options" style="margin-top:10px"></div>
+              <p class="muted small">沿用 S4：共同角色亮起，部分身份擁有的角色顯示「部分」。點選可統一選取或取消；未調整的角色保留各身份原有設定。只套用至所選家別身份，取消不儲存。</p>
+              <p class="muted small">儲存後回到選人彈窗，繼續設定其他成員。本次不會寄信；最後再統一寄送。</p>
+            </div>
+            <div class="df"><button type="button" class="btn" id="cancel-roles">取消，返回選人</button><button type="button" class="btn primary" id="save-roles">儲存權限，繼續選人</button></div>
+          </div>
+        </div>
+        <div class="scrim" id="assignment-modal" hidden>
+          <div class="dialog md" role="dialog" aria-modal="true" aria-labelledby="assignment-title" tabindex="-1">
+            <div class="dh"><div><small>27 冬・系統角色</small><b id="assignment-title">寄送授權・確認成員與權限</b></div><button type="button" class="btn ghost sm" id="close-assignment" aria-label="關閉">×</button></div>
+            <div class="db">
+              <p style="margin-top:0">已選成員：<b id="assignment-targets"></b></p><div class="tbl" style="max-height:260px;overflow:auto;margin-bottom:16px"><table><thead><tr><th>成員</th><th>通知信箱</th><th>家別／已儲存的角色</th></tr></thead><tbody id="authorization-target-rows"></tbody></table></div>
+              <p class="muted small">寄送對象是本次完整名單，與選人彈窗的勾選或篩選無關。每人依本次各家別身份的已儲存角色寄送，同一人只寄一封；缺少角色時，可返回選人補齊。</p>
+              <p id="assignment-error" class="small" style="color:var(--alert)" role="alert"></p>
+            </div>
+            <div class="df"><button type="button" class="btn" id="cancel-assignment">返回選人與指派</button><button type="button" class="btn primary" id="confirm-authorization">統一寄出授權信</button></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  <p id="assignment-feedback" class="stage-cap" aria-live="polite">預設展示本次 12 位成員的選人彈窗，可批量或單獨指派權限，再統一寄信。</p>
+
+  <h2 style="font-size:18px;margin-top:28px" id="send-step">04｜確認各人已儲存的角色，統一寄送授權</h2>
+  <div class="panel"><p>這是 03 連續彈窗的最後一步：點「下一步：確認全部成員並寄信」，逐人確認本次完整名單的信箱與角色。不同家別、不同成員可擁有不同角色；尚未指派的身份會提示先補齊。按「返回選人與指派」可繼續調整，已儲存的角色會保留。</p><p>按「統一寄出授權信」後，本次名單狀態改為「待認領」，同一人只寄一封。本人完成認領後才顯示「已啟用」。以下信件與認領畫面為固定示例。</p><a class="btn" href="#saved-members">回到連續彈窗流程</a></div>
+  <h2 style="font-size:18px;margin-top:28px">05｜成員點擊授權信，自行選擇帳號連結認領</h2>
+  <div class="grid2">
+    <div class="panel">
+      <h3 style="margin-top:0">授權信預覽</h3>
+      <p class="muted small">收件人：yijun@example.com<br>主旨：Tutoref｜27 冬成員權限授權邀請</p>
+      <div class="hr"></div>
+      <p>怡君你好，組長已邀請你加入 27 冬，並指派以下權限：</p>
+      <p><b>家別：</b>電光<br><b>系統角色：</b>撰寫者、驗收者</p>
+      <p>請點擊下方連結，選擇你要連結的 Tutoref 帳號，登入後確認認領本期身份與角色。</p>
+      <span class="btn primary">選擇帳號並連結認領</span>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">由授權連結進入的帳號選擇與認領頁</h3>
+      <p><span class="chip active">待連結認領</span></p>
+      <p>你正在接受 <b>27 冬・電光</b> 的授權邀請。<br>授權角色：<b>撰寫者、驗收者</b></p>
+      <div class="card" style="box-shadow:none">
+        <span class="flabel">要連結的帳號（由成員自行選擇）</span><span class="ctl full">怡君的帳號・my.account@example.com</span><p class="muted small">邀請寄送至 yijun@example.com；這是通知信箱，不會預先建立帳號或決定要連結的帳號。</p>
+        <span class="flabel" style="margin-top:12px">密碼</span><span class="ctl full">••••••••••</span>
+        <div style="margin-top:16px"><span class="btn primary">登入並確認連結認領</span></div>
+        <p class="muted small"><span class="link">改用其他帳號</span>　尚無帳號？先自行註冊，再回到此邀請完成連結認領。</p>
+      </div>
+      <p class="muted small">點擊信件連結後，由成員確認選定的帳號，將本期身份與角色連結至該帳號後，才顯示已啟用。</p>
+    </div>
+  </div>
+
+  <h2 style="font-size:18px;margin-top:28px">06｜組長查看「已啟用」</h2>
+  <p class="stage-cap">成員端顯示「授權已啟用」；組長重新查看成員管理時，同一筆帳號狀態顯示「已啟用」。</p>
+    <div class="stage"><div class="frame tall">
+      <div class="sb" data-sb="leader" data-on="members"></div>
+      <div class="main">
+        <div class="userbtn">組</div>
+        <div class="ph"><div><h1>成員管理</h1><div class="sub">依期別與家別管理成員身份；同一位成員可以同時擁有多個角色。</div></div><div class="acts"><span class="btn primary">＋ 新增成員</span></div></div>
+        <div class="tabs" aria-label="匯入工作表檢視"><span class="on">全部成員</span><span>電光</span><span>利稻</span><span>新武</span></div>
+        <p class="muted small">匯入工作表依家別歸類；分頁也顯示既有家別，篩選條件適用目前分頁。同一成員可屬於多個家別，全部成員依家別身份分列。</p>
+        <div class="toolbar">
+          <span class="ctl sel req" style="min-width:132px"><span class="muted small">期別</span>&nbsp;27 冬（現行）</span>
+          <span class="ctl search-placeholder grow">搜尋姓名…</span>
+          <span class="ctl sel" style="min-width:150px;border-color:var(--p900)"><span class="muted small">角色</span>&nbsp;撰寫者</span>
+          <span class="ctl sel" style="min-width:140px"><span class="muted small">團內職務</span>&nbsp;全部</span>
+          <span class="ctl sel" style="min-width:140px"><span class="muted small">帳號狀態</span>&nbsp;全部</span>
+        </div>
+        <div class="row between" style="margin-bottom:12px">
+          <div class="row" style="gap:6px"><span class="tag">角色：撰寫者 <span class="x">×</span></span><a class="link small" style="margin-left:6px">清除篩選</a></div>
+          <span class="muted small">共 3 筆身份／2 人</span>
+        </div>
+        <div class="tbl"><table>
+          <thead><tr><th class="cb"><span class="box"></span></th><th>姓名</th><th>信箱</th><th>團內職務</th><th>家別</th><th>角色</th><th>帳號狀態</th></tr></thead>
+          <tbody>
+            <tr><td class="cb"><span class="box"></span></td><td><b>撰寫者小美</b></td><td class="muted">demo-writer@tutoref.tw</td><td>團員</td><td>電光</td><td><span class="role">撰寫者</span><span class="role">驗收者</span></td><td><span class="chip done">已啟用</span></td></tr>
+            <tr><td class="cb"><span class="box"></span></td><td><b>陳怡君</b></td><td class="muted">yijun@example.com</td><td>團員</td><td>電光</td><td><span class="role">撰寫者</span><span class="role">驗收者</span></td><td><span class="chip done">已啟用</span></td></tr>
+            <tr><td class="cb"><span class="box"></span></td><td><b>陳怡君</b><small>同一成員，另一家</small></td><td class="muted">yijun@example.com</td><td>團員</td><td>新武</td><td><span class="role">撰寫者</span><span class="role">驗收者</span></td><td><span class="chip done">已啟用</span></td></tr>
+          </tbody>
+        </table></div>
+        <p class="muted small" style="margin-top:8px">成員由授權信連結登入並確認連結認領後，原本的「帳號狀態」欄更新為「已啟用」。同一成員跨家別的列同步顯示。</p>
+      </div>
+    </div></div>
+
+  <div class="panel" style="margin-top:18px">
+    <h2>狀態欄說明</h2>
+    <p>沿用 S2 的「帳號狀態」欄呈現本次流程：未寄送 → 待認領 → 已啟用。成員由授權信連結以自己的帳號登入並確認連結認領後，才顯示已啟用；組長只管理名單與角色，不會建立成員帳號；匯入通訊錄與儲存角色都不會自動啟用。</p>
+  </div>
+  <div class="pager"><a href="s4_batch_edit.html">← S4 批量編輯</a><a href="s6_family_plans.html">S6 家內教案 →</a></div>
+</div>
+<script>
+// UI 原型：僅使用記憶體示意資料，不讀取檔案、不寄信、不呼叫正式 API。
+(function () {
+  const byId = id => document.getElementById(id);
+  const sheets = {
+    '加拿': [['周以晴','yiqing@example.com','總務','加拿'],['李佳穎','jiaying@example.com','團員','加拿']],
+    '初來': [['張家豪','jiahao@example.com','團員','初來'],['劉品妤','pinyu@example.com','隊輔','初來']],
+    '新武': [['王小華','hua@example.com','團員','新武'],['蔡承恩','chengen@example.com','副組長','新武']],
+    '霧鹿': [['黃柏翰','bohan@example.com','隊輔','霧鹿'],['許庭瑋','tingwei@example.com','團員','霧鹿']],
+    '利稻': [['林小明','ming@example.com','家長','利稻'],['吳小安','an@example.com','副組長','利稻']],
+    '電光': [['撰寫者小美','demo-writer@tutoref.tw','團員','電光'],['陳怡君','yijun@example.com','團員','電光']]
+  };
+  const members = Object.values(sheets).flat().map(([name,email,duty,family]) => ({name,email,duty,family,roles:[],sent:false}));
+  let preview = [], visibleFamily = '';
+  const modal = byId('assignment-modal'), roleModal = byId('roles-modal'), chooserModal = byId('chooser-modal');
+  const key = row => row.email.toLowerCase() + '|' + row.family;
+  const valid = row => row.name.trim() && row.duty.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email);
+  const rows = () => Array.from(byId('saved-member-rows').querySelectorAll('tr[data-identity]'));
+  let workflowKeys = members.map(key), checkedKeys = new Set();
+  const workflowMembers = () => members.filter(member => workflowKeys.includes(key(member)));
+  const selectedPeople = () => [...new Set(members.filter(member => checkedKeys.has(key(member))).map(member => member.email.toLowerCase()))];
+  const selectedKeys = () => [...checkedKeys];
+  const targetsFor = ids => workflowMembers().filter(member => ids.includes(member.email.toLowerCase()));
+  const missingRoles = ids => targetsFor(ids).filter(member => !member.roles.length);
+  function chip(text, cls) { const el = document.createElement('span'); el.className = cls; el.textContent = text; return el; }
+  function mode(single) {
+    byId('preview-panel').hidden = true; byId('preview-placeholder').hidden = false;
+    byId('single-form').hidden = !single; byId('import-form').hidden = single;
+    [['single-tab',single],['import-tab',!single]].forEach(([id,on]) => {
+      byId(id).classList.toggle('on',on); byId(id).setAttribute('aria-pressed',String(on));
+    });
+  }
+  byId('single-tab').addEventListener('click', () => mode(true));
+  byId('import-tab').addEventListener('click', () => mode(false));
+  function renderPreview() {
+    const invalid = preview.some(row => !valid(row));
+    const identities = preview.map(key);
+    const duplicate = new Set(identities).size !== identities.length;
+    byId('preview-summary').textContent = `共 ${preview.length} 筆身份／${new Set(preview.map(row => row.email.toLowerCase())).size} 人` + (invalid ? '・含格式錯誤，請返回修改或排除錯誤工作表。' : duplicate ? '・含重複資料，請返回修改。' : '・檢查通過，尚未儲存。');
+    byId('save-members').disabled = !preview.length || invalid || duplicate;
+    const shown = preview.filter(row => !visibleFamily || row.family === visibleFamily);
+    const rendered = [];
+    [...new Set(shown.map(row => row.family))].forEach(family => {
+      const group = document.createElement('tr'); group.className = 'group'; const title = document.createElement('td'); title.colSpan = 5; title.textContent = family + '家・' + shown.filter(row => row.family === family).length + ' 位成員'; group.append(title); rendered.push(group);
+      shown.filter(row => row.family === family).forEach(row => {
+        const tr = document.createElement('tr'); tr.dataset.previewMember = row.email;
+        [row.name,row.email,row.duty,row.family,valid(row) ? (members.some(m => key(m) === key(row)) ? '已在名單，保留原資料' : '可新增') : '欄位或信箱格式錯誤'].forEach((value,i) => {
+          const td = document.createElement('td'); if (i === 4) td.append(chip(value, 'chip ' + (valid(row) ? 'done' : 'alert'))); else td.textContent = value; tr.append(td);
+        }); rendered.push(tr);
+      });
+    });
+    byId('preview-rows').replaceChildren(...rendered);
+    byId('preview-tabs').replaceChildren(...['',...new Set(preview.map(row => row.family))].map(family => {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'pill' + (family === visibleFamily ? ' on' : ''); button.setAttribute('aria-pressed',String(family === visibleFamily)); button.textContent = family ? family + '（' + preview.filter(row => row.family === family).length + '）' : '全部家別（' + preview.length + '）';
+      button.addEventListener('click', () => { visibleFamily = family; renderPreview(); }); return button;
+    }));
+  }
+  function revealPreview() { byId('preview-panel').hidden = false; byId('preview-placeholder').hidden = true; visibleFamily = ''; renderPreview(); byId('member-preview').scrollIntoView({behavior:'smooth'}); }
+  byId('choose-file').addEventListener('click', () => byId('import-file').click());
+  byId('use-demo-file').addEventListener('click', () => { byId('file-name').textContent = '27冬通訊錄.xlsx（示意檔案）'; byId('preview-import').disabled = false; });
+  byId('import-file').addEventListener('change', event => {
+    const file = event.target.files[0]; const ok = !!file && /\.xlsx$/i.test(file.name);
+    byId('file-name').textContent = ok ? file.name + '（以下預覽使用示意資料）' : '請選擇 .xlsx 檔案'; byId('preview-import').disabled = !ok;
+    byId('preview-panel').hidden = true; byId('preview-placeholder').hidden = false;
+  });
+  byId('preview-import').addEventListener('click', () => {
+    if (byId('preview-import').disabled) return;
+    preview = Object.values(sheets).flat().map(([name,email,duty,family]) => ({name,email,duty,family})); revealPreview();
+  });
+  document.querySelectorAll('[data-single-family]').forEach(button => button.addEventListener('click', () => {
+    const on = button.getAttribute('aria-pressed') !== 'true'; button.setAttribute('aria-pressed',String(on)); button.classList.toggle('on',on);
+  }));
+  byId('single-form').addEventListener('submit', event => {
+    event.preventDefault(); const form = new FormData(event.currentTarget);
+    const families = Array.from(document.querySelectorAll('[data-single-family][aria-pressed="true"]')).map(button => button.dataset.singleFamily);
+    byId('single-error').textContent = families.length ? '' : '請至少選擇一個家別。'; if (!families.length) return;
+    preview = families.map(family => ({name:form.get('name').trim(),email:form.get('email').trim(),duty:form.get('duty').trim(),family})); revealPreview();
+  });
+  function refreshSelection() {
+    const visible = rows(), chosen = visible.filter(row => checkedKeys.has(row.dataset.identity));
+    byId('assignment-bulk').hidden = !checkedKeys.size;
+    byId('selection-count').textContent = `已選 ${checkedKeys.size} 筆身份（${selectedPeople().length} 人）` + (checkedKeys.size > chosen.length ? '・含其他篩選結果' : '');
+    byId('select-all').checked = !!visible.length && chosen.length === visible.length;
+    byId('select-all').indeterminate = chosen.length > 0 && chosen.length < visible.length;
+    visible.forEach(row => { row.querySelector('input').checked = checkedKeys.has(row.dataset.identity); row.classList.toggle('sel',row.querySelector('input').checked); });
+  }
+  function renderMembers() {
+    const all = workflowMembers(), family = byId('member-family').value;
+    const search = byId('member-search').value.trim().toLowerCase(), progress = byId('member-progress').value;
+    const shown = all.filter(member => (!family || member.family === family) && (!search || (member.name + ' ' + member.email).toLowerCase().includes(search)) && (!progress || (progress === 'ready' ? member.roles.length > 0 : !member.roles.length)));
+    byId('saved-member-rows').replaceChildren(...shown.map(member => {
+      const tr = document.createElement('tr'); tr.dataset.member = member.email.toLowerCase(); tr.dataset.identity = key(member);
+      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.setAttribute('aria-label','選取 ' + member.name); checkbox.className = 'member-select';
+      checkbox.checked = checkedKeys.has(key(member));
+      const td = document.createElement('td'); td.className = 'cb'; td.append(checkbox); tr.append(td);
+      const name = document.createElement('td'); const b = document.createElement('b'); b.textContent = member.name; name.append(b); tr.append(name);
+      [member.email,member.duty,member.family].forEach(value => { const cell = document.createElement('td'); cell.textContent = value; tr.append(cell); });
+      const role = document.createElement('td'); if (member.roles.length) member.roles.forEach(value => role.append(chip(value,'role'))); else role.append(chip('尚未指派','chip idle')); tr.append(role);
+      const state = document.createElement('td'); state.append(chip(member.sent ? '待認領' : '未寄送', 'chip ' + (member.sent ? 'active' : 'idle'))); tr.append(state);
+      const action = document.createElement('td'), button = document.createElement('button'); button.type = 'button'; button.className = 'btn sm'; button.dataset.assignKey = key(member); button.textContent = '指派權限'; button.setAttribute('aria-label','指派 ' + member.name + '（' + member.family + '）的權限'); action.append(button); tr.append(action); return tr;
+    }));
+    if (!shown.length) { const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 8; cell.textContent = '沒有符合篩選條件的成員'; row.append(cell); byId('saved-member-rows').append(row); }
+    byId('saved-count').textContent = `顯示 ${shown.length}／${all.length} 筆身份・本次 ${new Set(all.map(m => m.email.toLowerCase())).size} 人`;
+    const missing = all.filter(member => !member.roles.length).length;
+    byId('workflow-progress').textContent = `已指派 ${all.length - missing}／${all.length} 筆身份` + (missing ? `・尚有 ${missing} 筆未指派` : '・可統一寄送');
+    refreshSelection();
+  }
+  function resetWorkflowFilters() {
+    byId('member-search').value = ''; byId('member-progress').value = '';
+    const options = ['',...new Set(workflowMembers().map(member => member.family))].map(family => {
+      const option = document.createElement('option'); option.value = family; option.textContent = family || '全部家別'; return option;
+    }); byId('member-family').replaceChildren(...options);
+  }
+  ['member-search','member-family','member-progress'].forEach(id => byId(id).addEventListener(id === 'member-search' ? 'input' : 'change',renderMembers));
+  byId('save-members').addEventListener('click', () => {
+    if (byId('save-members').disabled) return;
+    preview.forEach(row => { if (!members.some(member => key(member) === key(row))) members.push({...row,roles:[],sent:false}); });
+    workflowKeys = preview.map(key); checkedKeys.clear(); resetWorkflowFilters();
+    renderMembers();
+    byId('assignment-feedback').textContent = '名單已儲存，已開啟本次名單的指派流程。可單獨或批量選人，分批指派不同權限，最後統一寄信。';
+    chooserDialog.open(byId('open-workflow'));
+    byId('saved-members').scrollIntoView({behavior:'smooth'}); renderPreview();
+  });
+  byId('saved-member-rows').addEventListener('click', event => {
+    const row = event.target.closest('tr'); if (!row) return;
+    const action = event.target.closest('[data-assign-key]');
+    if (action) { checkedKeys = new Set([action.dataset.assignKey]); refreshSelection(); byId('edit-roles').click(); return; }
+    if (!row.dataset.identity) return;
+    if (event.target.closest('input')) { if (event.target.checked) checkedKeys.add(row.dataset.identity); else checkedKeys.delete(row.dataset.identity); }
+    else checkedKeys = new Set([row.dataset.identity]);
+    refreshSelection();
+  });
+  byId('select-all').addEventListener('change', event => { rows().forEach(row => { if (!row.dataset.identity) return; if (event.target.checked) checkedKeys.add(row.dataset.identity); else checkedKeys.delete(row.dataset.identity); }); refreshSelection(); });
+  byId('clear-selection').addEventListener('click', () => { checkedKeys.clear(); refreshSelection(); });
+  // 每次只顯示一個彈窗；角色與寄信確認都可返回選人，保留已儲存的設定。
+  function wireDialog(layer, closeIds, onClose) {
+    const dialog = layer.querySelector('[role="dialog"]'); let opener;
+    const close = () => { layer.hidden = true; if (onClose) onClose(); else if (opener) opener.focus({preventScroll:true}); };
+    closeIds.forEach(id => byId(id).addEventListener('click',close));
+    layer.addEventListener('click', event => { if (event.target === layer) close(); });
+    layer.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); close(); }
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(dialog.querySelectorAll('button:not([disabled]),input:not([disabled])'));
+      const first = controls[0], last = controls[controls.length-1];
+      if (event.shiftKey && [first,dialog].includes(document.activeElement)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    return {open: source => { [chooserModal,roleModal,modal].forEach(other => { other.hidden = other !== layer; }); opener = source; layer.hidden = false; dialog.focus({preventScroll:true}); },close};
+  }
+  const chooserDialog = wireDialog(chooserModal,['close-chooser','pause-workflow']);
+  const returnToChooser = () => chooserDialog.open(byId('open-workflow'));
+  const authorizationDialog = wireDialog(modal,['close-assignment','cancel-assignment'],returnToChooser);
+  const rolesDialog = wireDialog(roleModal,['close-roles','cancel-roles'],returnToChooser);
+  byId('open-workflow').addEventListener('click',returnToChooser);
+  const roleNames = ['撰寫者','家長','驗收者','教案組長'];
+  let editingKeys = [], roleChanges = new Map(), authorizationIds = [];
+  byId('edit-roles').addEventListener('click', event => {
+    editingKeys = selectedKeys(); if (!editingKeys.length) return;
+    roleChanges = new Map();
+    const targets = members.filter(member => editingKeys.includes(key(member)));
+    byId('roles-targets').textContent = `已選 ${targets.length} 筆身份／${selectedPeople().length} 人：` + targets.map(member => member.name + '（' + member.family + '）').join('、');
+    byId('role-target-rows').replaceChildren(...targets.map(member => {
+      const row = document.createElement('tr');
+      [member.name,member.family,member.roles.join('、') || '尚未指派'].forEach(value => {
+        const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+      }); return row;
+    }));
+    byId('role-options').replaceChildren(...roleNames.map(role => {
+      const count = targets.filter(member => member.roles.includes(role)).length;
+      const mixed = count > 0 && count < targets.length;
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'pill' + (count === targets.length ? ' on' : '');
+      button.dataset.role = role;
+      button.setAttribute('aria-pressed',mixed ? 'mixed' : String(count === targets.length));
+      button.textContent = role + (mixed ? '（部分）' : '');
+      if (mixed) button.style.borderStyle = 'dashed';
+      button.addEventListener('click', () => {
+        const on = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed',String(on)); button.classList.toggle('on',on);
+        button.textContent = role; button.style.borderStyle = ''; roleChanges.set(role,on);
+      }); return button;
+    }));
+    rolesDialog.open(event.currentTarget);
+  });
+  byId('save-roles').addEventListener('click', () => {
+    members.filter(member => editingKeys.includes(key(member))).forEach(member => {
+      roleChanges.forEach((on,role) => {
+        member.roles = on ? [...new Set([...member.roles,role])] : member.roles.filter(value => value !== role);
+      });
+    });
+    checkedKeys.clear(); renderMembers(); rolesDialog.close();
+    byId('chooser-feedback').textContent = `已儲存 ${editingKeys.length} 筆身份的權限，尚未寄信。請繼續選取其他成員，或按「下一步」確認本次全部成員並寄信。`;
+  });
+  byId('send-authorization').addEventListener('click', event => {
+    const ids = [...new Set(workflowMembers().map(member => member.email.toLowerCase()))]; if (!ids.length) return;
+    byId('assignment-targets').textContent = ids.map(id => members.find(m => m.email.toLowerCase() === id).name).join('、') + `（${ids.length} 人）`;
+    authorizationIds = ids;
+    byId('authorization-target-rows').replaceChildren(...ids.map(id => {
+      const targets = targetsFor([id]); const member = targets[0]; const row = document.createElement('tr');
+      [member.name,member.email].forEach(value => { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); });
+      const details = document.createElement('td'); targets.forEach(target => {
+        const line = document.createElement('div'); line.textContent = target.family + '：' + (target.roles.join('、') || '尚未指派角色');
+        if (!target.roles.length) line.style.color = 'var(--alert)'; details.append(line);
+      }); row.append(details); return row;
+    }));
+    const missing = missingRoles(ids);
+    byId('confirm-authorization').disabled = !!missing.length;
+    byId('assignment-error').textContent = missing.length ? '請先補齊角色：' + missing.map(member => member.name + '（' + member.family + '）').join('、') + '。請返回選人與指派。' : '';
+    authorizationDialog.open(event.currentTarget);
+  });
+  byId('confirm-authorization').addEventListener('click', () => {
+    const ids = authorizationIds;
+    if (!ids.length || missingRoles(ids).length) return;
+    targetsFor(ids).forEach(member => { member.sent = true; });
+    modal.hidden = true; chooserModal.hidden = true; roleModal.hidden = true; checkedKeys.clear(); renderMembers(); byId('open-workflow').focus({preventScroll:true});
+    byId('chooser-feedback').textContent = `本次已模擬寄出 ${ids.length} 封授權信，等待成員認領。`;
+    byId('assignment-feedback').textContent = `已依各人已儲存的角色，模擬寄出 ${ids.length} 封授權信（每人一封）；狀態為待認領。本人選擇帳號登入並完成連結認領後，才會顯示已啟用。`;
+  });
+  preview = Object.values(sheets).flat().map(([name,email,duty,family]) => ({name,email,duty,family}));
+  renderPreview();
+  resetWorkflowFilters();
+  renderMembers();
+  chooserDialog.open(byId('open-workflow'));
+})();
+</script>
+<script>
+// 原型共用腳本：①依角色畫出與正式站相同結構的側欄 ②方案 A / B / C 切換（記在網址 #A、#B、#C）。
+(function () {
+  const PEOPLE = {
+    leader: { name: '組長阿凱', mail: 'demo-leader@tutoref.tw', av: '組' },
+    parent: { name: '電光家長', mail: 'demo-parent-dianguang@…', av: '電' },
+    writer: { name: '撰寫者小美', mail: 'demo-writer@tutoref.tw', av: '撰' },
+    reviewer: { name: '驗收者一', mail: 'demo-reviewer-1@tutoref.tw', av: '驗' },
+  };
+
+  // data-sb="leader|parent|writer|reviewer"、data-on="<key>"、data-archived（改名「已歸檔教案」）、data-family（顯示家內教案）
+  document.querySelectorAll('.sb[data-sb]').forEach((sb) => {
+    const role = sb.dataset.sb;
+    const on = sb.dataset.on || '';
+    // 原型呈現的都是改版後的狀態，預設顯示「已歸檔教案」；data-legacy 才顯示舊名，data-archived 額外標「改名」
+    const archived = !sb.hasAttribute('data-legacy');
+    const family = sb.hasAttribute('data-family') || role === 'parent';
+    // data-name / data-mail / data-av 可覆寫側欄底部顯示的人（例如加拿家長）
+    const base = PEOPLE[role] || PEOPLE.leader;
+    const person = sb.dataset.name ? { name: sb.dataset.name, mail: sb.dataset.mail || '', av: sb.dataset.av || sb.dataset.name[0] } : base;
+    const item = (key, label, extra = '') =>
+      `<div class="it${key === on ? ' on' : ''}"><i></i>${label}${extra}</div>`;
+    let html = '<div class="logo">Tut<span>★</span>ref</div>';
+    html += item('search', '教案檢索') + item('package', '學習資源') + item('news', '訊息公告');
+    html += '<div class="grp">我的教案</div>';
+    html += item('mine', archived ? '已歸檔教案' : '已上傳教案', archived && sb.hasAttribute('data-archived') ? '<span class="new">改名</span>' : '');
+    html += item('likes', '已收藏教案');
+    html += '<div class="grp">教案驗收</div>';
+    if (family) html += item('family', '家內教案', role !== 'parent' && sb.hasAttribute('data-family') ? '<span class="new">開放</span>' : '');
+    html += item('tasks', '我的驗收任務');
+    if (role === 'leader') {
+      html += item('review', '本期驗收管理');
+      html += '<div class="grp">教案組管理</div>';
+      html += item('members', '成員管理') + item('plans', '教案管理') + item('rubric', '驗收標準');
+    }
+    html += '<div class="spacer"></div>';
+    html += `<div class="me"><div class="av">${person.av}</div><div><b>${person.name}</b><small>${person.mail}</small></div></div>`;
+    sb.innerHTML = html;
+  });
+
+  const tabs = Array.from(document.querySelectorAll('.opt-tab'));
+  const opts = Array.from(document.querySelectorAll('.opt'));
+  if (!tabs.length) return;
+  function show(key) {
+    tabs.forEach((t) => t.classList.toggle('on', t.dataset.opt === key));
+    opts.forEach((o) => o.classList.toggle('on', o.dataset.opt === key));
+  }
+  tabs.forEach((t) =>
+    t.addEventListener('click', () => {
+      show(t.dataset.opt);
+      history.replaceState(null, '', '#' + t.dataset.opt);
+    })
+  );
+  const fromHash = location.hash.replace('#', '').toUpperCase();
+  show(tabs.some((t) => t.dataset.opt === fromHash) ? fromHash : tabs[0].dataset.opt);
+})();
+
+</script>
+</body>
+</html>

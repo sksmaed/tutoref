@@ -5,9 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import TeachingPlanEditor, { TeachingPlanEditorRef } from '@/features/teaching-plan/TeachingPlanEditor';
 import { TeachingPlan } from '@/types/api';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { DURATION_MAP, DURATION_INVERSE_MAP } from '@/lib/constants';
-import { updateManageCachesAfterEdit } from '@/features/manage/cache';
+import { updateMineCacheAfterEdit } from '@/features/manage/cache';
 import Link from 'next/link';
 
 const normalizePlan = (detail: any): TeachingPlan => {
@@ -91,10 +91,10 @@ export default function EditTeachingPlanPage() {
         setInReviewPipeline(!!data?.in_review_pipeline);
         setSlideAction('none');
         setSelectedSlideFile(null);
-      } catch (error: any) {
+      } catch (error) {
         toast({
           title: '❌ 載入失敗',
-          description: error?.message || '無法載入教案資料，請稍後再試。',
+          description: error instanceof ApiError ? error.message : '無法載入教案資料，請稍後再試。',
           variant: 'destructive',
         });
         router.replace('/plans/mine');
@@ -128,17 +128,17 @@ export default function EditTeachingPlanPage() {
         setPlan((prev) => (prev ? { ...prev, slide_pdf: '' } : prev));
       }
 
-      updateManageCachesAfterEdit(data);
+      updateMineCacheAfterEdit(data);
 
       toast({
         title: '✅ 教案已更新',
         description: '教案內容已成功儲存。',
       });
       router.push('/plans/mine');
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: '❌ 更新失敗',
-        description: error?.message || '儲存時發生錯誤，請稍後再試。',
+        description: error instanceof ApiError ? error.message : '儲存時發生錯誤，請稍後再試。',
         variant: 'destructive',
       });
     } finally {
@@ -189,7 +189,7 @@ export default function EditTeachingPlanPage() {
               返回
             </button>
             <Link
-              href="/review/my-plans"
+              href="/review/tasks"
               className="flex h-[44px] w-[160px] items-center justify-center rounded-[8px] bg-primary-900 font-bold text-white"
             >
               前往本期教案
@@ -209,6 +209,7 @@ export default function EditTeachingPlanPage() {
         onSave={handleSubmit}
         onCancel={() => router.back()}
         onSlideFileSelect={handleSlideFileSelect}
+        onSheetReupload={() => router.push(`/upload?replacePlanId=${planId}`)}
       />
       <div className="mt-6 flex gap-4">
         <button

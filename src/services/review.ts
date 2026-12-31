@@ -3,6 +3,10 @@ import type { Round } from '@/features/review-shared/types';
 
 /** GET /review/family-plans 的一列。 */
 export interface FamilyPlan {
+  submitted_rounds: number[];
+  public_rounds: {id:string;number:number;result:string|null;sheet:string}[];
+  pending_feedback?: boolean;
+  pending_round?: number | null;
   plan_id: string;
   tp_name: string;
   writer_names: string[];
@@ -20,6 +24,20 @@ export interface FamilyPlan {
     slide_present: boolean;
   } | null;
   job_state: string | null;
+  family_id?: string;
+  family_name?: string;
+  writer_ids: string[];
+  is_own: boolean;
+  can_edit: boolean;
+  can_write: boolean;
+  can_manage_scope: boolean;
+  scope_included: boolean;
+  eligible: boolean;
+  result: string | null;
+  sheet_url: string;
+  slide_url: string;
+  worksheets: import('./workflow').RevisionFile[];
+  revision: import('./workflow').FinalRevision | null;
 }
 
 /** GET /review/family-submissions 的一列。 */
@@ -40,6 +58,7 @@ export interface MissingItem {
 }
 
 export interface FamilySubmissionPayload {
+  round_no?: number;
   term_id: string;
   family_id: string;
   stage: Round;
@@ -76,6 +95,10 @@ export async function submitFamilyRound(
 
 /** GET /review/jobs?assigned_to=me 的一列。 */
 export interface ReviewJobRow {
+  frozen: boolean;
+  writer_ids: string[];
+  assignment_manual: boolean;
+  rubric_version: number | null;
   id: string;
   plan_id: string;
   tp_name: string;
@@ -96,6 +119,9 @@ export interface ReviewJobRow {
     reviewer_id: string;
     reviewer_name: string;
     assignment_state: string;
+    /** 該 slot 的提交狀態為 submitted 或 edited。 */
+    submitted?: boolean;
+    drafting?: boolean;
   }[];
 }
 
@@ -132,6 +158,9 @@ export interface RubricSnapshot {
 
 /** 總驗工作區帶回來的初驗回饋與作者處理狀況。 */
 export interface InitialFeedbackRecap {
+  id: string;
+  criterion: string;
+  is_reference: boolean;
   body: string;
   status: string;
   responses: string[];
@@ -146,6 +175,8 @@ export interface ReviewSubmissionOut {
   checked_items: { check_item_id: string; deduction_value: string; reason: string }[];
   score: string;
   band: string;
+  category_notes?: Record<string, string>;
+  updated_at?: string;
 }
 
 export interface OwnFinalRecord {
@@ -154,19 +185,27 @@ export interface OwnFinalRecord {
   sheet_failed_reason: string;
   slide_failed_reason: string;
   submitted_at: string | null;
+  review_state: 'draft' | 'submitted';
+  checklist: Record<string, boolean>;
+  feedback_checks: Record<string, string>;
+  overall_comment: string;
+  updated_at: string;
 }
 
 export interface ReviewWorkspace {
   initial_feedback: InitialFeedbackRecap[];
   /** 總驗才有：自己這一 slot 已送出的判定。 */
   my_record: OwnFinalRecord | null;
-  job: { id: string; job_type: string; job_state: string; round_no: number };
+  job: { id: string; job_type: string; job_state: string; round_no: number; locked: boolean; same_family: boolean; is_author: boolean };
   snapshot: {
     metadata: Record<string, unknown>;
     sheet_drive_url: string;
     slide_drive_url: string;
     sheet_present: boolean;
     slide_present: boolean;
+    worksheets?: import('./workflow').RevisionFile[];
+    revision_note?: string;
+    initial_sheet_url?: string;
   };
   rubric: RubricSnapshot | null;
   my_slot: string | null;
@@ -179,6 +218,7 @@ export interface InitialReviewPayload {
   item_reasons: Record<string, string>;
   overall_comment: string;
   private_note: string;
+  category_notes?: Record<string, string>;
 }
 
 export async function fetchMyReviewJobs(termId: string, stage: Round): Promise<ReviewJobRow[]> {
@@ -241,8 +281,7 @@ export interface MemberRow {
   name: string;
   family_id: string | null;
   family_name: string | null;
-  membership_active: boolean;
-  roles: { role: string; scope_type: string; family_id?: string | null; family_name?: string | null }[];
+  roles: { role: string; family_id?: string | null; family_name?: string | null }[];
 }
 
 export interface ReviewerLoadRow {
@@ -250,13 +289,14 @@ export interface ReviewerLoadRow {
   reviewer_name: string;
   job_count: number;
   points: number;
-  jobs: { job_id: string; tp_name: string; slot_label: string; points: number }[];
+  /** submitted：該 slot 的提交狀態為 submitted 或 edited。 */
+  jobs: { job_id: string; tp_name: string; slot_label: string; points: number; submitted?: boolean }[];
 }
 
 export interface AssignmentInput {
   job_id: string;
   slot_label: string;
-  reviewer_id: string;
+  reviewer_id: string | null;
 }
 
 export async function fetchSchedules(termId: string): Promise<ScheduleRow[]> {
@@ -266,9 +306,9 @@ export async function fetchSchedules(termId: string): Promise<ScheduleRow[]> {
 
 export async function updateSchedules(
   termId: string,
-  items: ScheduleItemInput[]
+  items: ScheduleItemInput[], confirm_close=false
 ): Promise<ScheduleRow[]> {
-  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items });
+  const response = await api.put<ScheduleRow[]>('/review/schedules', { term_id: termId, items, confirm_close });
   return response.data;
 }
 
@@ -335,10 +375,12 @@ export async function publishAssignments(
 /* ---------------- 後台：驗收結果 ---------------- */
 
 export interface FinalDecisionOut {
+  locked_at: string | null;
   decision: string;
   result_state: string;
   reason: string;
   decided_at: string | null;
+  needs_reconfirmation?: boolean;
 }
 
 export interface FinalRecord {
@@ -349,14 +391,23 @@ export interface FinalRecord {
 }
 
 export interface ResultRow {
+  can_open: boolean;
+  target_round: number;
+  consumed: boolean;
+  publications: {id:string;by:string;at:string;correction:boolean;value:string;email:boolean}[];
+  recipients: string[];
+  round_no: number;
+  public_value: string | null;
+  corrections: {old:string; new?:string; reason:string; actor:string; at:string; locked_by?:string; locked_at?:string}[];
   /** 總驗才有：教案紙 / 投影片各自的判定。 */
-  records?: { A: FinalRecord | null; B: FinalRecord | null };
+  records?: Record<string, FinalRecord>;
   job_id: string;
   plan_id: string;
   tp_name: string;
   family: string;
   score_a: string | null;
   score_b: string | null;
+  scores: Record<string, string>;
   average: string | null;
   band: string | null;
   job_state: string;
@@ -366,6 +417,9 @@ export interface ResultRow {
 }
 
 export interface FeedbackItemRow {
+  is_reference?: boolean;
+  criterion?: string;
+  reviewer_label?: string;
   id: string;
   job_id: string;
   body: string;
@@ -404,7 +458,7 @@ export async function lockDecision(jobId: string): Promise<FinalDecisionOut> {
   return response.data;
 }
 
-/** 解鎖需要理由；權限由 policy.leader_can_unlock_result 或 admin 決定。 */
+/** 教案組長或管理帳號須填寫理由才能解鎖。 */
 export async function unlockDecision(jobId: string, reason: string): Promise<FinalDecisionOut> {
   const response = await api.post<FinalDecisionOut>(`/review/jobs/${jobId}/decision/unlock`, { reason });
   return response.data;
@@ -418,7 +472,7 @@ export async function publishResults(
 ): Promise<{ announcement_id: string; published_at: string }> {
   const response = await api.post<{ announcement_id: string; published_at: string }>(
     '/review/results/publish',
-    { term_id: termId, stage, job_ids: jobIds, ...options }
+    { term_id: termId, stage, job_ids: jobIds, ...options }, {headers:{"Idempotency-Key":crypto.randomUUID()}}
   );
   return response.data;
 }
@@ -485,11 +539,16 @@ export async function uploadRevisedSheet(planId: string, file: File): Promise<{ 
 }
 
 export interface FinalRecordPayload {
-  sheet_result: 'passed' | 'failed';
-  slide_result: 'passed' | 'failed';
+  sheet_result: 'passed' | 'failed' | '';
+  slide_result: 'passed' | 'failed' | '';
   sheet_failed_reason?: string;
   slide_failed_reason?: string;
+  checklist?: Record<string, boolean>;
+  feedback_checks?: Record<string, string>;
+  overall_comment?: string;
 }
+
+export async function saveFinalDraft(jobId: string, payload: FinalRecordPayload) { return (await api.put(`/review/jobs/${jobId}/final-draft`, payload)).data; }
 
 /** 總驗判定：教案紙 / 投影片各自通過或未通過，未通過必填理由（後端也擋）。 */
 export async function submitFinalRecord(jobId: string, payload: FinalRecordPayload): Promise<unknown> {
@@ -516,14 +575,13 @@ export interface FamilyRow {
 export interface MemberUpsertInput {
   email: string;
   name?: string;
-  family_id?: string | null;
+  family_id: string;
   roles?: { role: string; family_id?: string | null }[];
 }
 
 export interface MemberPatchInput {
   user_id: string;
-  membership_active?: boolean | null;
-  revoke_roles?: string[];
+  revoke_roles?: { role: string; family_id?: string | null }[];
 }
 
 export async function fetchTerms(): Promise<TermRow[]> {
@@ -559,6 +617,23 @@ export async function setPlanExcellent(planId: string, isExcellent: boolean): Pr
   return response.data;
 }
 
+/** 一次批量設定優良教案；任一 id 不存在就整批不改（404），一次最多 200 筆。 */
+export async function setPlansExcellent(planIds: string[], isExcellent: boolean): Promise<{ updated: number }> {
+  const response = await api.patch<{ updated: number }>('/review/plans/excellent', {
+    plan_ids: planIds,
+    is_excellent: isExcellent,
+  });
+  return response.data;
+}
+
+/** 教案組一次取得全團本輪教案（依家別、建立時間排序）；沒有 review.manage 時只會回自己的家。 */
+export async function fetchAllFamilyPlans(stage: Round): Promise<FamilyPlan[]> {
+  const response = await api.get<FamilyPlan[]>('/review/family-plans', {
+    params: { all_families: true, stage },
+  });
+  return Array.isArray(response.data) ? response.data : [];
+}
+
 /** 後台檢視某一家的教案；家長只拿得到自己家的，教案組可指定 family_id。 */
 export async function fetchFamilyPlansFor(familyId: string, stage: Round): Promise<FamilyPlan[]> {
   const response = await api.get<FamilyPlan[]>('/review/family-plans', {
@@ -568,6 +643,8 @@ export async function fetchFamilyPlansFor(familyId: string, stage: Round): Promi
 }
 
 export interface RubricVersionRow {
+  description?: string;
+  published_by_name?: string | null;
   id: string;
   version: number;
   title: string;
@@ -612,6 +689,18 @@ export async function createRubricVersion(payload: {
   return response.data;
 }
 
+/**
+ * 替還沒有標準的一期開一份 v1。內容沿用上一期的啟用版本, 沒有上一期就用規格預設,
+ * 組長不用從零手打二十項。
+ */
+export async function bootstrapRubric(payload: {
+  term_id: string;
+  kind: 'initial' | 'final';
+}): Promise<RubricRow> {
+  const response = await api.post<RubricRow>('/review/rubrics/bootstrap', payload);
+  return response.data;
+}
+
 /* ---------------- 公告 ---------------- */
 
 export type AnnouncementType =
@@ -623,6 +712,13 @@ export type AnnouncementType =
   | 'remedial';
 
 export interface AnnouncementRow {
+  failed_count: number;
+  audience_roles?: string[];
+  audience_families?: string[];
+  actions?: string[];
+  stage?: Round | '';
+  is_read?: boolean;
+  dismissed?: boolean;
   id: string;
   announcement_type: AnnouncementType;
   title: string;
@@ -631,6 +727,8 @@ export interface AnnouncementRow {
   state: string;
   published_at: string | null;
   published_by_name: string | null;
+  send_email?: boolean;
+  updated_at?: string;
 }
 
 export const ANNOUNCEMENT_TYPE_LABEL: Record<AnnouncementType, string> = {
@@ -669,7 +767,43 @@ export async function fetchAnnouncement(id: string): Promise<AnnouncementRow> {
   return response.data;
 }
 
+/* 公告草稿：只有建立者看得到、改得到；已發布的公告不能再編輯或重發。 */
+
+export interface AnnouncementDraftInput {
+  term_id: string;
+  announcement_type: AnnouncementType;
+  title: string;
+  body?: string;
+  send_email?: boolean;
+}
+
+export async function saveAnnouncementDraft(payload: AnnouncementDraftInput): Promise<AnnouncementRow> {
+  const response = await api.post<AnnouncementRow>('/review/announcements', { ...payload, draft: true });
+  return response.data;
+}
+
+export async function fetchAnnouncementDrafts(termId: string): Promise<AnnouncementRow[]> {
+  const response = await api.get<AnnouncementRow[]>('/review/announcements/drafts', {
+    params: { term_id: termId },
+  });
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function updateAnnouncementDraft(
+  id: string,
+  patch: Partial<Omit<AnnouncementDraftInput, 'term_id'>>
+): Promise<AnnouncementRow> {
+  const response = await api.patch<AnnouncementRow>(`/review/announcements/${id}`, patch);
+  return response.data;
+}
+
+export async function publishAnnouncementDraft(id: string): Promise<AnnouncementRow> {
+  const response = await api.post<AnnouncementRow>(`/review/announcements/${id}/publish`, {});
+  return response.data;
+}
+
 export interface JobReviewRow {
+  category_notes?: Record<string, string>;
   slot_label: string;
   reviewer_name: string;
   /** null 代表這一格還沒提交（草稿不算）。 */
@@ -679,11 +813,45 @@ export interface JobReviewRow {
   overall_comment: string;
   private_note: string;
   checked_items: { label: string; category: string; deduction_value: string; reason: string }[];
-  record: FinalRecord | null;
+  record: (FinalRecord & { overall_comment?: string; checklist?: Record<string, boolean>; feedback_checks?: Record<string, string> }) | null;
 }
 
-/** 教案組看兩位 reviewer 各自寫了什麼；作者端不會用到這支。 */
+/** 教案組查看所有 reviewer 各自寫了什麼；作者端不會用到這支。 */
 export async function fetchJobReviews(jobId: string): Promise<JobReviewRow[]> {
   const response = await api.get<JobReviewRow[]>(`/review/jobs/${jobId}/reviews`);
   return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function batchDecision(job_ids: string[], decision?: 'passed' | 'remedial') {
+  const { data } = await api.post<{ failures: string[] }>('/review/results/batch', { job_ids, decision });
+  if (data.failures.length) throw new Error('整批未變更。' + data.failures.join('；'));
+}
+
+export async function publishCorrections(rows:ResultRow[], key:string) {
+  const versions = Object.fromEntries(rows.map(row=>[row.job_id,row.final_decision?.locked_at]));
+  await api.post('/review/results/corrections',versions,{headers:{'Idempotency-Key':key}});
+}
+
+export async function openRemedialBatch(rows: ResultRow[]) {
+  return (await api.post<{round_no:number;count:number}>('/review/remedial-rounds',{
+    ids:rows.map(row=>row.job_id),round_no:rows[0].target_round
+  })).data;
+}
+
+export async function publishCorrection(row: ResultRow, key: string) {
+  await api.post(`/review/jobs/${row.job_id}/correction`, { locked_at: row.final_decision?.locked_at }, { headers: {'Idempotency-Key': key} });
+}
+
+export interface RemedialItem { id:string; tp_name:string; round_no:number; assigned:boolean; state:string }
+export async function remedialRounds(term_id:string) {
+  return (await api.get<RemedialItem[]>('/review/remedial-rounds',{params:{term_id}})).data;
+}
+export async function openRemedial(id:string) {
+  await api.post(`/review/jobs/${id}/remedial`,{});
+}
+
+export type Delivery = {history:{at:string;retry:boolean;sent:number;failed:number}[];sent:number;pending:number;failed:{email:string;reason:string}[]};
+export async function announcementDelivery(id:string,retry=false) {
+  const url=`/review/announcements/${id}`;
+  return (retry ? await api.post<Delivery>(url+'/retry',{}) : await api.get<Delivery>(url+'/delivery')).data;
 }

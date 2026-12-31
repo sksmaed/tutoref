@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { popFlash, Flash } from '@/lib/flash';
 import { Toast } from '@/components/ui/toast';
 import SearchBar from '@/features/search/SearchBar';
@@ -10,6 +10,9 @@ import SearchResults from '@/features/search/SearchResults';
 import MobileFilterModal from '@/features/search/MobileFilterModal';
 import { consumeHomeResetFlag, HOME_RESET_EVENT } from '@/lib/home-reset';
 import { useAuth } from '@/features/auth/useAuth';
+import { PageHead } from '@/components/layout/PageHead';
+import { FileText } from 'lucide-react';
+import { api } from '@/lib/api';
 
 type FilterState = {
   categories: Set<string>;
@@ -29,6 +32,16 @@ function createEmptyFilters(): FilterState {
   };
 }
 
+/** 篩選條件的比對鍵（忽略「全選」這個 UI 用的假選項）。 */
+function filtersKey(source: FilterState): string {
+  const part = (set: Set<string>) => [...set].filter((v) => v !== '全選').sort().join(',');
+  return [source.categories, source.families, source.issues, source.grades, source.durations]
+    .map(part)
+    .join('|');
+}
+
+const EMPTY_FILTERS_KEY = filtersKey(createEmptyFilters());
+
 function cloneFilters(source: FilterState): FilterState {
   return {
     categories: new Set(source.categories),
@@ -38,9 +51,6 @@ function cloneFilters(source: FilterState): FilterState {
     durations: new Set(source.durations),
   };
 }
-
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
-const API_PREFIX = BACKEND_URL ? `${BACKEND_URL}/teaching-plan` : '';
 
 const CATEGORY_CONFIG: Array<{ key: string; label: string; color: string; icon: string }> = [
   { key: 'nature', label: '自然', color: '#728A47', icon: '/icons/lightening.svg' },
@@ -68,6 +78,11 @@ export default function Home() {
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [submittedFilters, setSubmittedFilters] = useState<FilterState>(() => createEmptyFilters());
 
+  // 最近一次送出的條件；篩選一改變就直接套用（v13：篩選即時生效）
+  const submittedKeyRef = useRef(EMPTY_FILTERS_KEY);
+  const queryRef = useRef('');
+  queryRef.current = query;
+
   const handleFiltersChange = useCallback((s: {
     categories: Set<string>;
     families: Set<string>;
@@ -76,20 +91,40 @@ export default function Home() {
     durations: Set<string>;
     hasAny: boolean;
   }) => {
-    setHasFilters(s.hasAny);
-    setFilters({
+    const next: FilterState = {
       categories: s.categories,
       families:   s.families,
       issues:     s.issues,
       grades:     s.grades,
       durations:  s.durations,
-    });
+    };
+    setHasFilters(s.hasAny);
+    setFilters(next);
+
+    const key = filtersKey(next);
+    if (key === submittedKeyRef.current) return;
+    submittedKeyRef.current = key;
+
+    // 清空所有篩選且沒有關鍵字 → 回到熱門分類與 Start Here
+    if (key === EMPTY_FILTERS_KEY && !queryRef.current.trim()) {
+      setSubmittedQuery('');
+      setSubmittedFilters(createEmptyFilters());
+      setHasSearched(false);
+      setSearchTrigger(0);
+      return;
+    }
+    setSubmittedQuery(queryRef.current);
+    setSubmittedFilters(cloneFilters(next));
+    setInitialSort('issue_desc');
+    setInitialOnlyGood(false);
+    setHasSearched(true);
+    setSearchTrigger((n) => n + 1);
   }, []);
 
   // 放大鏡可否點
   const canSearch = query.trim().length > 0 || hasFilters;
 
-  // 每按一次搜尋就 +1，讓 SearchResults 重新執行假搜尋
+  // 每次提交都觸發新的後端搜尋。
   const [searchTrigger, setSearchTrigger] = useState(0);
   const [hasSearched, setHasSearched] = useState(false);
   const [initialSort, setInitialSort] = useState<'issue_desc' | 'issue_asc' | 'views_desc' | 'relevance_desc' | 'uploaded_desc'>('issue_desc');
@@ -113,6 +148,7 @@ export default function Home() {
     if (!canSearch) return;
     setSubmittedQuery(query);
     setSubmittedFilters(cloneFilters(filters));
+    submittedKeyRef.current = filtersKey(filters);
     setInitialSort('issue_desc');
     setInitialOnlyGood(false);
     setHasSearched(true);
@@ -130,6 +166,7 @@ export default function Home() {
       };
       setSubmittedQuery(query);
       setSubmittedFilters(cloneFilters(nextFilters));
+      submittedKeyRef.current = filtersKey(nextFilters);
       return nextFilters;
     });
     setHasFilters(true);
@@ -142,6 +179,7 @@ export default function Home() {
   const handleStartHereSelect = useCallback((id: string) => {
     setSubmittedQuery('');
     setSubmittedFilters(createEmptyFilters());
+    submittedKeyRef.current = EMPTY_FILTERS_KEY;
     if (id === 'good') {
       setInitialSort('issue_desc');
       setInitialOnlyGood(true);
@@ -163,9 +201,24 @@ export default function Home() {
     setFilters(createEmptyFilters());
     setSubmittedQuery('');
     setSubmittedFilters(createEmptyFilters());
+    submittedKeyRef.current = EMPTY_FILTERS_KEY;
     setHasSearched(false);
     setSearchTrigger(0);
   }, []);
+
+  const clearQuery = useCallback(() => {
+    setQuery('');
+    if (!hasFilters) {
+      resetHome();
+      return;
+    }
+    setSubmittedQuery('');
+    setSubmittedFilters(cloneFilters(filters));
+    setInitialSort('issue_desc');
+    setInitialOnlyGood(false);
+    setHasSearched(true);
+    setSearchTrigger((value) => value + 1);
+  }, [filters, hasFilters, resetHome]);
 
   // 檢查 flash 訊息的函數
   const checkForFlash = useCallback(() => {
@@ -191,25 +244,18 @@ export default function Home() {
   }, [loading, authenticated, checkForFlash]);
 
   useEffect(() => {
-    if (!API_PREFIX) {
-      setInspirationError('後端網址未設定（NEXT_PUBLIC_API_BASE_URL）。');
-      return;
-    }
-
     let cancelled = false;
 
     const load = async () => {
       setInspirationLoading(true);
       try {
-        const res = await fetch(`${API_PREFIX}/stats`, { method: 'GET', credentials: 'include' });
-        if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-
-        const stats = await res.json() as {
+        const response = await api.get<{
           category_counts: Record<string, number>;
           excellent_count: number;
           recent_count: number;
           top_viewed: { tp_name: string; view_count: number } | null;
-        };
+        }>('/teaching-plan/stats');
+        const stats = response.data;
 
         if (cancelled) return;
 
@@ -281,12 +327,14 @@ export default function Home() {
 
   return (
     <div>
-      <main className="...">
+      <PageHead title="教案檢索" icon={<FileText size={25} strokeWidth={1.8} aria-hidden />} className="mb-9" />
+      <div>
         <SearchBar
           query={query}
           onQueryChange={setQuery}
           canSearch={canSearch}
           onSearch={handleSearch}
+          onClear={clearQuery}
           onFilterClick={() => setMobileFilterOpen(true)}
           hasFilters={hasFilters}
         />
@@ -324,8 +372,8 @@ export default function Home() {
               onSelect={handleStartHereSelect}
             />
           </>
-)}
-      </main>
+        )}
+      </div>
 
       <MobileFilterModal
         isOpen={mobileFilterOpen}
@@ -353,6 +401,13 @@ export default function Home() {
             mobileFilters.grades.size > 0 ||
             mobileFilters.durations.size > 0
           );
+          submittedKeyRef.current = filtersKey({
+            categories: mobileFilters.categories,
+            families: mobileFilters.families,
+            issues: mobileFilters.issues,
+            grades: mobileFilters.grades,
+            durations: mobileFilters.durations,
+          });
           setSubmittedFilters((prev) => ({
             ...prev,
             categories: mobileFilters.categories,
